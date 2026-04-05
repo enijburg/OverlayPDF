@@ -197,7 +197,7 @@ Launch :milestone, 2025-02-04, m
 ```
 ````
 
-![Timeline diagram example](https://github.com/user-attachments/assets/abe7c3e6-fb93-4c8b-bd96-8e19f7816a46)
+![Timeline diagram example](https://github.com/user-attachments/assets/3800f23f-8794-45f2-9922-7de460a3dc1b)
 
 **Syntax Reference**
 
@@ -236,7 +236,7 @@ Create fillable signature forms using fenced code blocks with the `signatures` l
 ```
 ````
 
-![Signature block example](https://github.com/user-attachments/assets/3800f23f-8794-45f2-9922-7de460a3dc1b)
+![Signature block example](https://github.com/user-attachments/assets/abe7c3e6-fb93-4c8b-bd96-8e19f7816a46)
 
 **Syntax Reference**
 
