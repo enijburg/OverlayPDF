@@ -1,4 +1,4 @@
-﻿namespace OverlayPDF;
+namespace OverlayPDF;
 
 public record PdfOverlayOptions
 {

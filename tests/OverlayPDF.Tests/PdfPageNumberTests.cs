@@ -184,7 +184,7 @@ public sealed class PdfPageNumberTests
     {
         var (markdownPath, leftPdfPath, firstTemplatePath, contTemplatePath) = CreateTempPaths("align_cmp_left");
         var centerPdfPath = leftPdfPath.Replace("align_cmp_left", "align_cmp_center");
-        var rightPdfPath  = leftPdfPath.Replace("align_cmp_left", "align_cmp_right");
+        var rightPdfPath = leftPdfPath.Replace("align_cmp_left", "align_cmp_right");
 
         File.WriteAllText(markdownPath, MultiPageMarkdown);
         CreateMinimalTemplatePdf(firstTemplatePath);
@@ -199,13 +199,13 @@ public sealed class PdfPageNumberTests
             CreatePdfGenerator(addPageNumbers: true, PageNumberAlignment.Right)
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, rightPdfPath, firstTemplatePath, contTemplatePath);
 
-            using var leftDoc   = new PdfDocument(new PdfReader(leftPdfPath));
+            using var leftDoc = new PdfDocument(new PdfReader(leftPdfPath));
             using var centerDoc = new PdfDocument(new PdfReader(centerPdfPath));
-            using var rightDoc  = new PdfDocument(new PdfReader(rightPdfPath));
+            using var rightDoc = new PdfDocument(new PdfReader(rightPdfPath));
 
-            var leftX   = GetPageNumberXPosition(leftDoc.GetPage(2));
+            var leftX = GetPageNumberXPosition(leftDoc.GetPage(2));
             var centerX = GetPageNumberXPosition(centerDoc.GetPage(2));
-            var rightX  = GetPageNumberXPosition(rightDoc.GetPage(2));
+            var rightX = GetPageNumberXPosition(rightDoc.GetPage(2));
 
             Assert.IsNotNull(leftX);
             Assert.IsNotNull(centerX);

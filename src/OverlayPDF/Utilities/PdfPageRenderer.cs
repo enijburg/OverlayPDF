@@ -32,9 +32,9 @@ internal static class PdfPageRenderer
 
         var x = alignment switch
         {
-            PageNumberAlignment.Left  => leftMargin,
+            PageNumberAlignment.Left => leftMargin,
             PageNumberAlignment.Right => pageWidth - rightMargin - textWidth,
-            _                         => (pageWidth - textWidth) / 2
+            _ => (pageWidth - textWidth) / 2
         };
 
         var canvas = new PdfCanvas(page.NewContentStreamAfter(), page.GetResources(), pdfDoc);

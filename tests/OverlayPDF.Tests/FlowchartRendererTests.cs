@@ -489,7 +489,7 @@ public sealed class FlowchartRendererTests
 
         // Leaf nodes (layer 1, larger y) – compute their collective centre.
         var leafRects = allRects.OrderBy(r => r.y).Skip(1).ToList();
-        var leafLeft  = leafRects.Min(r => r.x);
+        var leafLeft = leafRects.Min(r => r.x);
         var leafRight = leafRects.Max(r => r.x + r.w);
         var leafCx = (leafLeft + leafRight) / 2;
 

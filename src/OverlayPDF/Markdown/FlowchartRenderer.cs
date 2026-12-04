@@ -637,28 +637,28 @@ public partial class FlowchartRenderer
                     $"<line x1=\"{n.X + n.W - 6:0.#}\" y1=\"{n.Y:0.#}\" x2=\"{n.X + n.W - 6:0.#}\" y2=\"{n.Y + n.H:0.#}\" stroke=\"{n.Stroke}\" stroke-width=\"1\" />"));
                 break;
             case NodeShape.Hexagon:
-            {
-                var off = n.W * 0.15;
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<polygon points=\"{n.X + off:0.#},{n.Y:0.#} {n.X + n.W - off:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - off:0.#},{n.Y + n.H:0.#} {n.X + off:0.#},{n.Y + n.H:0.#} {n.X:0.#},{cy:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                break;
-            }
+                {
+                    var off = n.W * 0.15;
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<polygon points=\"{n.X + off:0.#},{n.Y:0.#} {n.X + n.W - off:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - off:0.#},{n.Y + n.H:0.#} {n.X + off:0.#},{n.Y + n.H:0.#} {n.X:0.#},{cy:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    break;
+                }
             case NodeShape.Asymmetric:
                 sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                     $"<polygon points=\"{n.X:0.#},{n.Y:0.#} {n.X + n.W - 10:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - 10:0.#},{n.Y + n.H:0.#} {n.X:0.#},{n.Y + n.H:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
                 break;
             case NodeShape.Cylinder:
-            {
-                var ry = CylinderCapRadius; // y-radius of the top/bottom ellipse caps
-                var rx = n.W / 2;
-                // Body: left side down, bottom arc, right side up, top arc (back).
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<path d=\"M {n.X:0.#},{n.Y + ry:0.#} A {rx:0.#},{ry:0.#} 0 0,0 {n.X + n.W:0.#},{n.Y + ry:0.#} V {n.Y + n.H - ry:0.#} A {rx:0.#},{ry:0.#} 0 0,1 {n.X:0.#},{n.Y + n.H - ry:0.#} Z\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                // Top ellipse drawn last so it appears on top (gives the 3-D cap illusion).
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<ellipse cx=\"{cx:0.#}\" cy=\"{n.Y + ry:0.#}\" rx=\"{rx:0.#}\" ry=\"{ry:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                break;
-            }
+                {
+                    var ry = CylinderCapRadius; // y-radius of the top/bottom ellipse caps
+                    var rx = n.W / 2;
+                    // Body: left side down, bottom arc, right side up, top arc (back).
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<path d=\"M {n.X:0.#},{n.Y + ry:0.#} A {rx:0.#},{ry:0.#} 0 0,0 {n.X + n.W:0.#},{n.Y + ry:0.#} V {n.Y + n.H - ry:0.#} A {rx:0.#},{ry:0.#} 0 0,1 {n.X:0.#},{n.Y + n.H - ry:0.#} Z\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    // Top ellipse drawn last so it appears on top (gives the 3-D cap illusion).
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<ellipse cx=\"{cx:0.#}\" cy=\"{n.Y + ry:0.#}\" rx=\"{rx:0.#}\" ry=\"{ry:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    break;
+                }
             default: // Rectangle
                 sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                     $"<rect x=\"{n.X:0.#}\" y=\"{n.Y:0.#}\" width=\"{n.W:0.#}\" height=\"{n.H:0.#}\" rx=\"4\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));

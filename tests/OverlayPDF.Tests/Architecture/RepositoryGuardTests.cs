@@ -66,8 +66,8 @@ public sealed class RepositoryGuardTests
             if (path.StartsWith("src/", StringComparison.Ordinal))
             {
                 Assert.IsEmpty(references);
-                Assert.IsFalse(project.Descendants("PackageReference").Any(node =>
-                    ((string?)node.Attribute("Include"))?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true));
+                Assert.DoesNotContain(node =>
+                    ((string?)node.Attribute("Include"))?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true, project.Descendants("PackageReference"));
             }
             else
             {
@@ -76,7 +76,7 @@ public sealed class RepositoryGuardTests
                 Assert.AreEqual("MSTest.Sdk", (string?)project.Root?.Attribute("Sdk"));
             }
 
-            Assert.IsFalse(project.Descendants("PackageReference").Any(node => node.Attribute("Version") is not null || node.Element("Version") is not null));
+            Assert.DoesNotContain(node => node.Attribute("Version") is not null || node.Element("Version") is not null, project.Descendants("PackageReference"));
         }
 
         var solution = XDocument.Load(Path.Combine(root, "OverlayPDF.slnx"));
