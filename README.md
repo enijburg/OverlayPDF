@@ -360,6 +360,27 @@ pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
 
 See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
 
+### Visual PDF regression testing
+
+The opt-in visual gate builds a pinned, previously validated reference revision and the current committed revision in separate temporary directories. Both render the same synthetic documents through the published CLI and Poppler on the same host. It compares all pages at 144 DPI using exact RGB pixels, without tolerance, resizing or automatically accepting new output.
+
+Prerequisites: Python 3.10+ (`python` on Windows, `python3` on Linux), Poppler's `pdftoppm` on PATH, Git with the reference commit present, and the repository's .NET SDK. On Ubuntu/WSL install missing test tools with `sudo apt-get install python3 poppler-utils`. Windows users can install Poppler separately or execute the visual gate in WSL only.
+
+```powershell
+# Native Windows: quality gates plus visual regression
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeVisualRegression
+
+# Native Windows and isolated WSL: requires Python and Poppler on both hosts
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl -IncludeVisualRegression
+
+# WSL only: no Windows Python or Poppler dependency
+pwsh ./scripts/Invoke-WslTests.ps1 -IncludeVisualRegression
+```
+
+For a standalone comparison, run `python scripts/visual-regression/verify.py` (use `python3` on Linux). Reports retain reference PDFs and PNGs, candidate PDFs and PNGs, magenta difference images for equal-size changed pages, and `index.html` / `summary.json` under `artifacts/visual-regression` or the current validation directory. Review the initial reference images before accepting the baseline; do not re-pin the reference merely to make a failing comparison pass. A missing renderer, reference revision, page, or changed dimension/pixel fails the opt-in gate. The default .NET validation remains independent of these test-only tools.
+
+See [visual regression workflow](docs/engineering/VISUAL_REGRESSION.md) for scenario coverage, reference review and limitations.
+
 ### Linux and WSL validation
 
 On Windows with WSL, install Git, PowerShell 7 and the .NET SDK specified in `global.json` inside the Linux distribution. Run the combined validation from a clean working tree:

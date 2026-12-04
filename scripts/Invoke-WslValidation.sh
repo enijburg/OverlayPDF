@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 6 ]]; then
-    echo "Usage: Invoke-WslValidation.sh BUNDLE REPORT REVISION CONFIGURATION LINE_FLOOR BRANCH_FLOOR" >&2
+if [[ $# -ne 6 && $# -ne 7 ]]; then
+    echo "Usage: Invoke-WslValidation.sh BUNDLE REPORT REVISION CONFIGURATION LINE_FLOOR BRANCH_FLOOR [true|false]" >&2
     exit 2
 fi
 bundle=$1
@@ -11,6 +11,11 @@ revision=$3
 configuration=$4
 line_floor=$5
 branch_floor=$6
+visual=${7:-false}
+if [[ "$visual" != true && "$visual" != false ]]; then
+    echo 'Invalid visual regression flag; expected true or false.' >&2
+    exit 2
+fi
 
 for executable in git dotnet pwsh; do
     if ! command -v "$executable" >/dev/null 2>&1; then
@@ -49,6 +54,9 @@ cd "$checkout"
 printf 'Linux revision: %s\n' "$actual"
 printf 'Linux SDK: '
 dotnet --version
-pwsh -NoLogo -NoProfile -File ./scripts/Invoke-Validation.ps1 \
-    -SkipPull -IncludePublish -Configuration "$configuration" \
-    -MinimumLineCoverage "$line_floor" -MinimumBranchCoverage "$branch_floor"
+validation_args=(-SkipPull -IncludePublish -Configuration "$configuration"
+    -MinimumLineCoverage "$line_floor" -MinimumBranchCoverage "$branch_floor")
+if [[ "$visual" == true ]]; then
+    validation_args+=(-IncludeVisualRegression)
+fi
+pwsh -NoLogo -NoProfile -File ./scripts/Invoke-Validation.ps1 "${validation_args[@]}"
