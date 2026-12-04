@@ -384,12 +384,8 @@ public sealed class PdfGeneratorSignatureTests
             ContinuationPageTemplate = "dummy.pdf"
         });
 
-        var timelineRenderer = new Markdown.TimelineRenderer();
-        var signatureBlockRenderer = new SignatureBlockRenderer();
-
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance, flowchartRenderer);
-        var markdownProcessor = new Markdown.MarkdownProcessor(timelineRenderer, signatureBlockRenderer, mermaidRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new Markdown.MarkdownProcessor(mermaidRenderer);
 
         var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance;
 

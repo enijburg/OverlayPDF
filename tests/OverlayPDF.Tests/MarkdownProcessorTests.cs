@@ -29,11 +29,8 @@ public sealed class MarkdownProcessorTests
 
     private static MarkdownProcessor CreateProcessor()
     {
-        var timelineRenderer = new TimelineRenderer();
-        var signatureBlockRenderer = new SignatureBlockRenderer();
-        var flowchartRenderer = new FlowchartRenderer();
         var mermaidRenderer = new MermaidRenderer(
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance, flowchartRenderer);
-        return new MarkdownProcessor(timelineRenderer, signatureBlockRenderer, mermaidRenderer);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        return new MarkdownProcessor(mermaidRenderer);
     }
 }

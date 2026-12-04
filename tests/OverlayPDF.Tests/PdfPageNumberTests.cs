@@ -292,12 +292,8 @@ public sealed class PdfPageNumberTests
             PageNumberAlignment = alignment
         });
 
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance, flowchartRenderer);
-        var markdownProcessor = new MarkdownProcessor(
-            new TimelineRenderer(),
-            new SignatureBlockRenderer(),
-            mermaidRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new MarkdownProcessor(mermaidRenderer);
 
         return new PdfGenerator(options, markdownProcessor, Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance);
     }

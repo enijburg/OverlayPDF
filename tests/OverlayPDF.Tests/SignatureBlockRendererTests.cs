@@ -158,8 +158,7 @@ public sealed class SignatureBlockRendererTests
 
                        """;
 
-        var renderer = new SignatureBlockRenderer();
-        return renderer.ProcessSignatureBlock(markdown);
+        return SignatureBlockRenderer.ProcessSignatureBlock(markdown);
     }
 
     [TestMethod]
@@ -187,10 +186,9 @@ public sealed class SignatureBlockRendererTests
                        | **Date**      | 2025-01-15            |         |
 
                        """;
-        var renderer = new SignatureBlockRenderer();
 
         // Act
-        var html = renderer.ProcessSignatureBlock(markdown);
+        var html = SignatureBlockRenderer.ProcessSignatureBlock(markdown);
 
         // Assert
         Assert.Contains("<table", html);

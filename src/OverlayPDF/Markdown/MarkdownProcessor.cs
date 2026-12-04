@@ -6,7 +6,7 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Handles markdown preprocessing, placeholder replacement, and special block transformations.
 /// </summary>
-public partial class MarkdownProcessor(TimelineRenderer timelineRenderer, SignatureBlockRenderer signatureBlockRenderer, MermaidRenderer mermaidRenderer)
+public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
 {
     // Compiled regex patterns for better performance
     [GeneratedRegex(@"(?s)```signatures\s*(.*?)```", RegexOptions.Multiline)]
@@ -43,7 +43,7 @@ public partial class MarkdownProcessor(TimelineRenderer timelineRenderer, Signat
             var content = match.Groups[1].Value;
             try
             {
-                return signatureBlockRenderer.ProcessSignatureBlock(content);
+                return SignatureBlockRenderer.ProcessSignatureBlock(content);
             }
             catch
             {
@@ -57,7 +57,7 @@ public partial class MarkdownProcessor(TimelineRenderer timelineRenderer, Signat
             var content = match.Groups[1].Value;
             try
             {
-                return timelineRenderer.GenerateTimelineSvg(content);
+                return TimelineRenderer.GenerateTimelineSvg(content);
             }
             catch
             {

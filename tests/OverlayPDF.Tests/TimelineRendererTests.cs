@@ -11,11 +11,8 @@ public sealed class TimelineRendererTests
     [TestMethod]
     public void GenerateTimelineSvg_WithEmptyInput_ReturnsEmptyString()
     {
-        // Arrange
-        var renderer = new TimelineRenderer();
-
         // Act
-        var result = renderer.GenerateTimelineSvg("");
+        var result = TimelineRenderer.GenerateTimelineSvg("");
 
         // Assert
         Assert.IsEmpty(result);
@@ -24,11 +21,8 @@ public sealed class TimelineRendererTests
     [TestMethod]
     public void GenerateTimelineSvg_WithWhitespaceOnly_ReturnsEmptyString()
     {
-        // Arrange
-        var renderer = new TimelineRenderer();
-
         // Act
-        var result = renderer.GenerateTimelineSvg("   \n\t  \r\n  ");
+        var result = TimelineRenderer.GenerateTimelineSvg("   \n\t  \r\n  ");
 
         // Assert
         Assert.IsEmpty(result);
@@ -38,7 +32,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithBasicTimeline_GeneratesSvg()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        title Project Timeline
@@ -49,7 +42,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.IsNotEmpty(result);
@@ -65,7 +58,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithMultipleSections_GeneratesSvgWithAllSections()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        title Multi-Section Timeline
@@ -79,7 +71,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Phase 1", result);
@@ -94,7 +86,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithMilestone_RendersMilestoneAsDiamond()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Milestones
@@ -104,7 +95,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Milestone 1", result);
@@ -117,7 +108,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithDifferentDateFormats_ParsesCorrectly()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Various Date Formats
@@ -128,7 +118,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Task 1", result);
@@ -141,7 +131,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithHourDuration_CalculatesCorrectly()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Short Tasks
@@ -151,7 +140,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Quick Task", result);
@@ -164,7 +153,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithFloatingPointDuration_HandlesDecimalDays()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Precise Durations
@@ -174,7 +162,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Task 1", result);
@@ -186,7 +174,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithNoTitle_GeneratesSvgWithoutTitle()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Work
@@ -195,7 +182,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Work", result);
@@ -207,7 +194,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithDateFormatDirective_IgnoresDirective()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        dateFormat YYYY-MM-DD
@@ -218,7 +204,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Timeline with Format", result);
@@ -230,7 +216,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithAxisFormatDirective_IgnoresDirective()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        axisFormat %m-%d
@@ -240,7 +225,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Task 1", result);
@@ -251,7 +236,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithLongTimeRange_GeneratesSvgWithAppropriateScale()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Long Project
@@ -261,7 +245,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Phase 1", result);
@@ -274,7 +258,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithOverlappingTasks_RendersAllTasks()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Parallel Work
@@ -285,7 +268,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Task A", result);
@@ -298,7 +281,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithSpecialCharactersInLabels_EscapesCorrectly()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Special Characters
@@ -308,7 +290,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("&lt;", result); // < should be escaped
@@ -320,7 +302,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithNoTasks_ReturnsErrorMessage()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        title Empty Timeline
@@ -329,7 +310,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("No tasks parsed", result);
@@ -339,7 +320,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithMalformedTaskLine_SkipsMalformedTask()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Mixed
@@ -350,7 +330,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("Valid Task", result);
@@ -362,7 +342,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_WithDefaultDuration_Uses1Day()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        section Default Duration
@@ -371,7 +350,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         // Task with only 2 comma-separated parts should be skipped
@@ -383,7 +362,6 @@ public sealed class TimelineRendererTests
     public void GenerateTimelineSvg_CompleteFunctionalExample_GeneratesCompleteTimeline()
     {
         // Arrange
-        var renderer = new TimelineRenderer();
         var timeline = """
 
                        title Software Development Project
@@ -403,7 +381,7 @@ public sealed class TimelineRendererTests
                        """;
 
         // Act
-        var result = renderer.GenerateTimelineSvg(timeline);
+        var result = TimelineRenderer.GenerateTimelineSvg(timeline);
 
         // Assert
         Assert.Contains("<svg", result);

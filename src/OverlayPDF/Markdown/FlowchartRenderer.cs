@@ -9,7 +9,7 @@ namespace OverlayPDF.Markdown;
 /// Supports <c>flowchart LR</c>, <c>TD</c>, <c>TB</c>, <c>RL</c>, and <c>BT</c> directions,
 /// styled nodes, edge labels, dashed/thick edges, and subgraph grouping.
 /// </summary>
-public partial class FlowchartRenderer
+public static partial class FlowchartRenderer
 {
     private const double CharWidth = 7.2;
     private const double FontSize = 13;
@@ -65,7 +65,8 @@ public partial class FlowchartRenderer
     private sealed class FlowModel
     {
         public FlowDir Direction { get; set; } = FlowDir.TD;
-        public Dictionary<string, FlowNode> Nodes { get; } = new(StringComparer.Ordinal);
+        // The default string equality comparer is ordinal and case-sensitive.
+        public Dictionary<string, FlowNode> Nodes { get; } = [];
         public List<FlowEdge> Edges { get; } = [];
         public List<FlowSubgraph> Subgraphs { get; } = [];
     }
@@ -94,7 +95,7 @@ public partial class FlowchartRenderer
     /// <summary>
     /// Renders a Mermaid flowchart definition to an inline SVG string.
     /// </summary>
-    public string RenderToSvg(string definition)
+    public static string RenderToSvg(string definition)
     {
         var model = Parse(definition);
         if (model.Nodes.Count == 0)
@@ -774,11 +775,12 @@ public partial class FlowchartRenderer
         var before = label.LastIndexOf(' ', mid);
         var after = label.IndexOf(' ', mid);
 
-        var splitAt = 0; // initialised explicitly; set in every branch below
-        if (before < 0 && after < 0) return [label];        // No spaces — can't wrap.
-        else if (before < 0) splitAt = after;
-        else if (after < 0) splitAt = before;
-        else splitAt = (mid - before) <= (after - mid) ? before : after;
+        if (before < 0 && after < 0)
+            return [label]; // No spaces — can't wrap.
+
+        var splitAt = before < 0 ? after
+            : after < 0 ? before
+            : (mid - before) <= (after - mid) ? before : after;
 
         return [label[..splitAt], label[(splitAt + 1)..].TrimStart()];
     }

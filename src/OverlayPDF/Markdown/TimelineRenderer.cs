@@ -7,7 +7,7 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Renders timeline diagrams as SVG from simple timeline markup.
 /// </summary>
-public partial class TimelineRenderer
+public static partial class TimelineRenderer
 {
     [GeneratedRegex("^(m|milestone)$", RegexOptions.IgnoreCase)]
     private static partial Regex MilestonePatternRegex();
@@ -21,7 +21,7 @@ public partial class TimelineRenderer
     /// <summary>
     /// Generates an SVG timeline diagram from timeline markup text.
     /// </summary>
-    public string GenerateTimelineSvg(string timelineText)
+    public static string GenerateTimelineSvg(string timelineText)
     {
         if (string.IsNullOrWhiteSpace(timelineText)) return string.Empty;
 

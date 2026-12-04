@@ -11,6 +11,20 @@ namespace OverlayPDF.Tests;
 public sealed partial class FlowchartRendererTests
 {
     [TestMethod]
+    public void RenderToSvg_CaseDistinctNodeIdentifiers_PreservesBothNodes()
+    {
+        const string definition = """
+            flowchart LR
+                A[Upper case node] --> a[Lower case node]
+            """;
+
+        var result = FlowchartRenderer.RenderToSvg(definition);
+
+        Assert.Contains("Upper case node", result);
+        Assert.Contains("Lower case node", result);
+    }
+
+    [TestMethod]
     public void CanRender_WithFlowchartDefinition_ReturnsTrue()
     {
         Assert.IsTrue(FlowchartRenderer.CanRender("flowchart LR\n    A --> B"));
@@ -32,7 +46,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_SimpleChain_LR_GeneratesSvg()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --> B[Conversion]
@@ -41,7 +54,7 @@ public sealed partial class FlowchartRendererTests
                 D --> E[Finalizers]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -55,7 +68,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_WithStyles_AppliesColors()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --> B[Conversion]
@@ -66,7 +78,7 @@ public sealed partial class FlowchartRendererTests
                 style C fill:#7B68EE,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("#4A90D9", result);
         Assert.Contains("#F5A623", result);
@@ -76,14 +88,13 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_WithEdgeLabels_RendersLabels()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 S1[Source] -->|conversion: xml1| C1[Converter]
                 S1 -->|destination: dest1| D1[Destination]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("conversion: xml1", result);
@@ -96,13 +107,12 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_WithDashedEdge_RendersDashArray()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 A[Source] -.->|optional| B[Target]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("stroke-dasharray", result);
         Assert.Contains("optional", result);
@@ -111,7 +121,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_WithSubgraph_RendersGrouping()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 subgraph Configuration File
@@ -124,7 +133,7 @@ public sealed partial class FlowchartRendererTests
                 C1 --> D1
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("Configuration File", result);
@@ -138,7 +147,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_TD_TreeLayout_GeneratesSvg()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 EXE[Extractor.exe] -->|loads| CORE[Built-in Modules]
@@ -151,7 +159,7 @@ public sealed partial class FlowchartRendererTests
                 style EXE fill:#4A90D9,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("Extractor.exe", result);
@@ -165,7 +173,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_WithMultiLineNodeText_RendersSeparateTextElements()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 S1[Source: database<br/>name: erp<br/>destination: dest1]
@@ -173,7 +180,7 @@ public sealed partial class FlowchartRendererTests
                 S1 --> D1
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("Source: database", result);
         Assert.Contains("name: erp", result);
@@ -183,10 +190,9 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_EmptyDefinition_ReturnsFallback()
     {
-        var renderer = new FlowchartRenderer();
         var definition = "flowchart LR\n";
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<pre>", result);
     }
@@ -194,13 +200,12 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_ThickEdge_RendersThickerStroke()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Start] ==> B[End]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("stroke-width=\"3\"", result);
@@ -209,13 +214,12 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_ArrowMarker_IsPresent()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --> B[Target]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("marker-end=\"url(#fc-arrow)\"", result);
         Assert.Contains("<marker id=\"fc-arrow\"", result);
@@ -224,13 +228,12 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_NoArrowEdge_OmitsMarker()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --- B[Target]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.DoesNotContain("marker-end", result);
@@ -239,7 +242,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_FullConfigExample_GeneratesValidSvg()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 subgraph Configuration File
@@ -260,7 +262,7 @@ public sealed partial class FlowchartRendererTests
                 F1 -->|destination: mail1| D2
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -275,7 +277,6 @@ public sealed partial class FlowchartRendererTests
     [TestMethod]
     public void RenderToSvg_SecurityPermissions_GeneratesValidSvg()
     {
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 ADMIN[Administrator<br/>Read+Write config/]
@@ -295,7 +296,7 @@ public sealed partial class FlowchartRendererTests
                 style OPERATOR fill:#50C878,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("Administrator", result);
@@ -318,7 +319,6 @@ public sealed partial class FlowchartRendererTests
     {
         // Regression test: subgraph title labels used to extend above y=0,
         // making them invisible because the SVG viewBox started at y=0.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 subgraph Configuration File
@@ -329,7 +329,7 @@ public sealed partial class FlowchartRendererTests
                 A --> B
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("Configuration File", result);
@@ -344,7 +344,6 @@ public sealed partial class FlowchartRendererTests
     public void RenderToSvg_SubgraphLabel_InLrLayout_IsNotClipped()
     {
         // Same regression check for left-to-right layouts with subgraphs.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 subgraph My Group
@@ -354,7 +353,7 @@ public sealed partial class FlowchartRendererTests
                 A --> B
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.IsTrue(TryFindSubgraphRectY(result, out var yValue),
             "Subgraph background rect not found in SVG output.");
@@ -381,7 +380,6 @@ public sealed partial class FlowchartRendererTests
     public void RenderToSvg_FullPipelineFlow_GeneratesValidSvg()
     {
         // Diagram 1 from the issue: simple LR pipeline with all five styled nodes.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --> B[Conversion]
@@ -396,7 +394,7 @@ public sealed partial class FlowchartRendererTests
                 style E fill:#CD5C5C,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -420,7 +418,6 @@ public sealed partial class FlowchartRendererTests
         // In a LR diagram where every layer has exactly one node the centering
         // offset is zero for every layer, so all nodes should share the same Y
         // coordinate – i.e. they must be vertically aligned (same row).
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] --> B[Conversion]
@@ -429,7 +426,7 @@ public sealed partial class FlowchartRendererTests
                 D --> E[Finalizers]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         // Collect all y-values of rect elements (node bodies) using attribute-order-independent pattern.
         // RegexOptions.Singleline handles SVG tags that may span multiple lines.
@@ -452,7 +449,6 @@ public sealed partial class FlowchartRendererTests
     {
         // When the root layer has one node and the leaf layer has many nodes,
         // the root node's x-center should equal the leaf layer's x-center.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 ROOT[Root]
@@ -462,7 +458,7 @@ public sealed partial class FlowchartRendererTests
                 ROOT --> D[Delta]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         // Collect all node rects (identified by rx="4") using attribute-order-independent patterns.
         // RegexOptions.Singleline handles SVG tags that may span multiple lines.
@@ -499,7 +495,6 @@ public sealed partial class FlowchartRendererTests
     public void RenderToSvg_FullExtractorPluginDiagram_GeneratesValidSvg()
     {
         // Diagram 3 from the issue: Extractor.exe with built-in modules and plugins.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart TD
                 EXE[Extractor.exe] -->|loads| CORE[Built-in Modules]
@@ -522,7 +517,7 @@ public sealed partial class FlowchartRendererTests
                 style EXE fill:#4A90D9,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -545,7 +540,6 @@ public sealed partial class FlowchartRendererTests
     public void RenderToSvg_CylinderNode_UsesCylinderSvgPath()
     {
         // The [(..)] Mermaid syntax must produce a cylinder (path + ellipse), not a rectangle.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 DB[(Database)]
@@ -553,7 +547,7 @@ public sealed partial class FlowchartRendererTests
                 APP --> DB
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("Database", result);
@@ -568,7 +562,6 @@ public sealed partial class FlowchartRendererTests
     public void RenderToSvg_XsltDiagram_CylinderAndDiamondRendered()
     {
         // Full XSLT pipeline from the issue: verifies [(..)] cylinder and {..} diamond shapes.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 SRC[Source Data] --> INT[Internal XML<br/>Representation]
@@ -590,7 +583,7 @@ public sealed partial class FlowchartRendererTests
                 style TRANSFORM fill:#4A90D9,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -616,13 +609,12 @@ public sealed partial class FlowchartRendererTests
         // Backslashes in node text must be rendered as &#92; so that \< is never
         // produced in SVG text content, which would be treated as a Markdown
         // backslash-escape and cause the </text> closing tag to appear as visible text.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[(C:\Stylesheets\)] --> B[output\reports\]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         // Backslash must be present as XML entity, not as a raw character.
@@ -637,13 +629,12 @@ public sealed partial class FlowchartRendererTests
     {
         // Edge labels longer than EdgeLabelWrapChars should be split at a word boundary
         // so they don't overflow into adjacent nodes and get hidden by node fills.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 SRC[Source] -->|DataReader → DataSet → XML| DEST[Destination]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         // The full label text must be present (split across two <text> elements).
@@ -661,13 +652,12 @@ public sealed partial class FlowchartRendererTests
         // Edge labels must be rendered AFTER nodes in the SVG output so that
         // the white label background (fill="#fff") appears on top of node fills
         // rather than being covered by them.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Source] -->|label| B[Destination]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         // Find position of last node rect and first edge label rect.
         // We use simple string searches (IndexOf / LastIndexOf) rather than regex
@@ -686,7 +676,6 @@ public sealed partial class FlowchartRendererTests
     {
         // Full smoke test for the XSLT pipeline diagram from the issue:
         // covers cylinder backslash text, long edge label wrapping, and node ordering.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 DB[(SQL Server<br/>ERP Database)] -->|query| SRC[Database Source<br/>OpenOrders]
@@ -701,7 +690,7 @@ public sealed partial class FlowchartRendererTests
                 style DB fill:#4A90D9,color:#fff
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
@@ -764,7 +753,6 @@ public sealed partial class FlowchartRendererTests
         // that every edge spans exactly one layer.  Without this fix, those root nodes
         // stay at layer 0, creating long diagonal "skip" edges that visually cross the
         // direct-path edges.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Start] --> B[Middle] --> C[End]
@@ -773,7 +761,7 @@ public sealed partial class FlowchartRendererTests
 
         // After the backward pass: A=0, B=1, C=2, X=1 (X moved from 0 to 1).
         // All edges span exactly one layer: A→B, B→C, X→C are all 1-step.
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
 
         Assert.Contains("<svg", result);
 
@@ -804,7 +792,6 @@ public sealed partial class FlowchartRendererTests
         // Single-node layers must be repositioned to align with the average Y-center
         // of their direct neighbors (predecessors preferred, then successors) so that
         // connecting edges are nearly horizontal rather than steep diagonals.
-        var renderer = new FlowchartRenderer();
         var definition = """
             flowchart LR
                 A[Alpha] --> B[Beta]
@@ -812,7 +799,7 @@ public sealed partial class FlowchartRendererTests
                 C --> D[Delta]
             """;
 
-        var result = renderer.RenderToSvg(definition);
+        var result = FlowchartRenderer.RenderToSvg(definition);
         Assert.Contains("<svg", result);
 
         // A is in layer 0 alone.  Its only successor is B which is in layer 1.
