@@ -86,14 +86,14 @@ public sealed class RepositoryGuardTests
                 .Select(reference => Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(directory, reference))).Replace('\\', '/'))
                 .Order(StringComparer.Ordinal).ToArray();
 
-            Assert.AreSequenceEqual(expectedGraph[path].Order(StringComparer.Ordinal).ToArray(), references, path);
+            Assert.AreSequenceEqual([.. expectedGraph[path].Order(StringComparer.Ordinal)], references, path);
 
             var packages = project.Descendants("PackageReference").ToArray();
             Assert.DoesNotContain(node => node.Attribute("Version") is not null || node.Element("Version") is not null, packages);
             if (path is domain or application)
                 Assert.IsEmpty(packages, "Domain and application must not depend on external libraries.");
             if (path == cli)
-                Assert.AreSequenceEqual<string?>(["Microsoft.Extensions.Hosting"], packages.Select(node => (string?)node.Attribute("Include")).ToArray());
+                Assert.AreSequenceEqual<string?>(["Microsoft.Extensions.Hosting"], [.. packages.Select(node => (string?)node.Attribute("Include"))]);
             if (path != tests)
                 Assert.DoesNotContain(node => ((string?)node.Attribute("Include"))?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true, packages);
             else
