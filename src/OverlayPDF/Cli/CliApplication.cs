@@ -1,0 +1,78 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
+using OverlayPDF.Markdown;
+using OverlayPDF.Utilities;
+
+namespace OverlayPDF.Cli;
+
+internal static class CliApplication
+{
+    internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null)
+    {
+        if (args.Length == 1 && args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: OverlayPDF [--template NAME | --no-template] INPUT.md|INPUT.pdf");
+            return CliExitCode.Success;
+        }
+
+        CliArguments arguments;
+        try
+        {
+            arguments = CliArguments.Parse(args);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return CliExitCode.InvalidArguments;
+        }
+
+        if (!File.Exists(arguments.InputPath))
+        {
+            Console.Error.WriteLine($"Input file not found: {arguments.InputPath}");
+            return CliExitCode.InputUnavailable;
+        }
+
+        try
+        {
+            // Do not feed positional file names into the generic host configuration parser.
+            // Locate appsettings.json beside the executable, including when launched via drag and drop.
+            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+            {
+                Args = [],
+                ContentRootPath = AppContext.BaseDirectory
+            });
+            if (configurationOverrides is not null)
+                builder.Configuration.AddConfiguration(configurationOverrides);
+
+            builder.Logging.ClearProviders();
+            builder.Logging.AddConsole(options => options.FormatterName = "custom");
+            builder.Logging.AddConsoleFormatter<CustomConsoleFormatter, ConsoleFormatterOptions>();
+
+            var request = CliRequest.Resolve(arguments, builder.Configuration);
+            builder.Services.AddSingleton(Options.Create(request.Options));
+            builder.Services.AddSingleton<MermaidRenderer>();
+            builder.Services.AddSingleton<MarkdownProcessor>();
+            builder.Services.AddTransient<PdfGenerator>();
+            builder.Services.AddTransient<PdfMerger>();
+            builder.Services.AddTransient<PdfOverlayService>();
+
+            using var host = builder.Build();
+            // The host is only a composition root. Never start a background worker for a one-shot command.
+            return host.Services.GetRequiredService<PdfOverlayService>().Execute(request);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or FormatException)
+        {
+            Console.Error.WriteLine($"Invalid configuration: {ex.Message}");
+            return CliExitCode.InvalidConfiguration;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Console.Error.WriteLine($"Unexpected failure: {ex.Message}");
+            return CliExitCode.UnexpectedFailure;
+        }
+    }
+}

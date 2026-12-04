@@ -21,6 +21,12 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
     public void MergePdfsWithTwoTemplates(string textPdfPath, string outputPdfPath,
         string firstTemplatePath, string continuationTemplatePath)
     {
+        AtomicPdfOutput.EnsureDistinct(outputPdfPath, textPdfPath, firstTemplatePath, continuationTemplatePath);
+        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath));
+    }
+
+    private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath)
+    {
         // Open the template PDFs and the text PDF
         using var initialTemplateDoc = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplateDoc = new PdfDocument(new PdfReader(continuationTemplatePath));
@@ -30,13 +36,14 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
         var totalTextPages = textPdfDoc.GetNumberOfPages();
         if (totalTextPages < 1)
         {
-            logger.LogError("The text PDF must have at least one page.");
-            return;
+            throw new InvalidDataException("The text PDF must have at least one page.");
         }
 
         // Get the page size from the first page of the initial template
         var templateRect = initialTemplateDoc.GetPage(1).GetPageSize();
         var pageSize = new PageSize(templateRect.GetWidth(), templateRect.GetHeight());
+
+        _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
         // Create the output PDF document
         using var writer = new PdfWriter(outputPdfPath);

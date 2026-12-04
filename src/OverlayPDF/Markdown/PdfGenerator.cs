@@ -31,6 +31,12 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
     public void GeneratePdfFromMarkdownWithTemplates(string markdownPath, string outputPdfPath,
         string firstTemplatePath, string continuationTemplatePath)
     {
+        AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath, firstTemplatePath, continuationTemplatePath);
+        AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath));
+    }
+
+    private void ComposeTemplatedMarkdown(string markdownPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath)
+    {
         // Get page size from template
         using var initialTemplateDoc = new PdfDocument(new PdfReader(firstTemplatePath));
         var templateRect = initialTemplateDoc.GetPage(1).GetPageSize();
@@ -41,7 +47,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var headings = ExtractHeadings(rawMarkdown);
 
         // First, generate PDF from markdown to a temporary location
-        var tempContentPdf = Path.ChangeExtension(Path.GetTempFileName(), ".pdf");
+        var tempContentPdf = Path.GetTempFileName();
         try
         {
             // Render intermediate content without final document decorations.
@@ -55,8 +61,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             var totalContentPages = contentPdfDoc.GetNumberOfPages();
             if (totalContentPages < 1)
             {
-                logger.LogError("The generated content PDF has no pages.");
-                return;
+                throw new InvalidDataException("The generated content PDF has no pages.");
             }
 
             // Create the output PDF
@@ -162,11 +167,16 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
     /// <summary>
     /// Generates a PDF from markdown content.
     /// </summary>
-    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize) =>
-        RenderMarkdownContent(markdownPath, outputPdfPath, pageSize, finalizeDocument: true);
+    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize)
+    {
+        AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath);
+        AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true));
+    }
 
     private void RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
     {
+        _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
+
         // Read markdown
         var markdown = File.ReadAllText(markdownPath);
 
@@ -408,12 +418,10 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
     private void PostProcessPdf(string pdfPath,
         IReadOnlyList<(int Level, string Text, string Id)> headings)
     {
-        var tmpPath = pdfPath + ".post_tmp";
-        File.Move(pdfPath, tmpPath);
-        try
+        AtomicPdfOutput.Write(pdfPath, staging =>
         {
-            using var reader = new PdfReader(tmpPath);
-            using var writer = new PdfWriter(pdfPath);
+            using var reader = new PdfReader(pdfPath);
+            using var writer = new PdfWriter(staging);
             using var doc = new PdfDocument(reader, writer);
 
             if (headings.Count > 0)
@@ -433,19 +441,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
 
                 logger.LogDebug("Added page numbers to {Count} page(s)", totalPages - 1);
             }
-        }
-        catch
-        {
-            // Restore the original file if post-processing failed.
-            if (!File.Exists(pdfPath))
-                File.Move(tmpPath, pdfPath);
-            throw;
-        }
-        finally
-        {
-            if (File.Exists(tmpPath))
-                File.Delete(tmpPath);
-        }
+        });
     }
 
     /// <summary>

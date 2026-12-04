@@ -39,4 +39,26 @@ public record PdfOverlayOptions
 
     /// <summary>Controls the horizontal alignment of the page number (Left, Center, Right). Default is Center.</summary>
     public PageNumberAlignment PageNumberAlignment { get; set; } = PageNumberAlignment.Center;
+
+    internal void Validate()
+    {
+        float[] margins = [FirstPageTopMarginPoints, FirstPageBottomMarginPoints, ContinuationTopMarginPoints,
+            ContinuationBottomMarginPoints, LeftMarginPoints, RightMarginPoints];
+        if (margins.Any(margin => !float.IsFinite(margin) || margin < 0))
+            throw new InvalidOperationException("Page margins must be finite and non-negative.");
+        if (string.IsNullOrWhiteSpace(DefaultFontFamily))
+            throw new InvalidOperationException("A default font family is required.");
+        if (!Enum.IsDefined(PageNumberAlignment))
+            throw new InvalidOperationException("Unknown page-number alignment.");
+    }
+
+    internal void ValidateForPage(float width, float height)
+    {
+        Validate();
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0 || height <= 0 ||
+            LeftMarginPoints + RightMarginPoints >= width ||
+            FirstPageTopMarginPoints + FirstPageBottomMarginPoints >= height ||
+            ContinuationTopMarginPoints + ContinuationBottomMarginPoints >= height)
+            throw new InvalidOperationException("Page margins leave no usable content area.");
+    }
 }

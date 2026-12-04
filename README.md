@@ -89,7 +89,9 @@ OverlayPDF.exe --template template_1 "path/to/document.md"
 OverlayPDF.exe --no-template "path/to/document.md"
 ```
 
-The output file is created in the same directory as the input with the suffix `_overlay` (e.g., `document_overlay.pdf`).
+The output file is created beside the input with suffix `_<template-name>.pdf` or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input. `--no-template` is only valid for Markdown. Use `--help` for usage. Existing output is replaced only after a complete PDF has been generated and reopened successfully.
+
+Exit codes: `0` success, `1` unexpected failure, `2` invalid arguments, `3` invalid configuration, `4` missing input, `5` rendering/processing failure, `6` output publication failure, `130` cancellation.
 
 > **Tip:** Create a desktop shortcut to `OverlayPDF.exe` and drag-and-drop PDF or Markdown files onto it for quick processing.
 
@@ -97,7 +99,7 @@ The output file is created in the same directory as the input with the suffix `_
 
 ## Configuration
 
-Edit `appsettings.json` in the publish directory to define one or more named template configurations:
+Edit `appsettings.json` beside the executable to define named template configurations. Set top-level `DefaultTemplate` to select the default. If omitted, the first configured stationery template is selected, excluding the reserved `no_template` section.
 
 ```json
 {
