@@ -7,7 +7,7 @@ namespace OverlayPDF.Markdown;
 /// Flowchart diagrams are rendered via <see cref="FlowchartRenderer"/>.
 /// Unsupported diagram types are returned as preformatted HTML fallbacks.
 /// </summary>
-public class MermaidRenderer(ILogger<MermaidRenderer> logger)
+public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
 {
     /// <summary>
     /// Converts a Mermaid diagram definition to an inline SVG string.
@@ -27,15 +27,21 @@ public class MermaidRenderer(ILogger<MermaidRenderer> logger)
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                logger.LogWarning(ex, "Native flowchart rendering failed");
+                LogNativeFlowchartFailed(ex);
                 return FallbackHtml(mermaidDefinition);
             }
         }
 
-        logger.LogWarning("Unsupported Mermaid diagram type — only flowchart is supported natively");
+        LogUnsupportedDiagram();
         return FallbackHtml(mermaidDefinition);
     }
 
     private static string FallbackHtml(string mermaidDefinition) =>
         $"<pre>{System.Security.SecurityElement.Escape(mermaidDefinition)}</pre>";
+
+    [LoggerMessage(LogLevel.Warning, "Native flowchart rendering failed")]
+    partial void LogNativeFlowchartFailed(Exception exception);
+
+    [LoggerMessage(LogLevel.Warning, "Unsupported Mermaid diagram type — only flowchart is supported natively")]
+    partial void LogUnsupportedDiagram();
 }

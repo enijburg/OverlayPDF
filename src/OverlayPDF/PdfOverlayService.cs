@@ -7,7 +7,7 @@ using OverlayPDF.Domain;
 
 namespace OverlayPDF;
 
-internal sealed class PdfOverlayService(
+internal sealed partial class PdfOverlayService(
     ILogger<PdfOverlayService> logger,
     GenerateMarkdownPdfHandler generateMarkdown,
     StampExistingPdfHandler stampPdf)
@@ -26,12 +26,12 @@ internal sealed class PdfOverlayService(
                 stampPdf.Execute(new(request.Input, request.Output, stationery));
             }
 
-            logger.LogInformation("Generated PDF: {Output}", request.Output.Path.Value);
+            LogPdfGenerated(request.Output.Path.Value);
             return CliExitCode.Success;
         }
         catch (OutputPublicationException ex)
         {
-            logger.LogError(ex, "Unable to publish output: {Output}", request.Output.Path.Value);
+            LogOutputPublicationFailed(ex, request.Output.Path.Value);
             return CliExitCode.OutputUnavailable;
         }
         catch (OperationCanceledException)
@@ -40,8 +40,17 @@ internal sealed class PdfOverlayService(
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            logger.LogError(ex, "PDF processing failed: {Input}", request.Input.Path.Value);
+            LogPdfProcessingFailed(ex, request.Input.Path.Value);
             return CliExitCode.ProcessingFailed;
         }
     }
+
+    [LoggerMessage(LogLevel.Information, "Generated PDF: {Output}")]
+    partial void LogPdfGenerated(string output);
+
+    [LoggerMessage(LogLevel.Error, "Unable to publish output: {Output}")]
+    partial void LogOutputPublicationFailed(Exception exception, string output);
+
+    [LoggerMessage(LogLevel.Error, "PDF processing failed: {Input}")]
+    partial void LogPdfProcessingFailed(Exception exception, string input);
 }

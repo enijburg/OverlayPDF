@@ -21,7 +21,7 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Generates PDF documents from markdown content.
 /// </summary>
-public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor markdownProcessor, ILogger<PdfGenerator> logger) : IMarkdownPdfRenderer
+public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor markdownProcessor, ILogger<PdfGenerator> logger) : IMarkdownPdfRenderer
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
@@ -81,7 +81,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             }
 
             AddOutlines(document, headings);
-            logger.LogDebug("Added {Count} outline entry/entries to output PDF", headings.Count);
+            LogOutputOutlinesAdded(headings.Count);
         }
         finally
         {
@@ -94,7 +94,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning(ex, "Failed to delete temporary PDF file: {TempFile}", tempContentPdf);
+                    LogTemporaryPdfDeletionFailed(ex, tempContentPdf);
                 }
             }
         }
@@ -304,7 +304,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         if (hasSignatureBlocks)
         {
             converterProperties.SetCreateAcroForm(true);
-            logger.LogDebug("AcroForm creation enabled due to signature blocks in markdown");
+            LogAcroFormEnabled();
         }
 
         // Register fonts
@@ -320,7 +320,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             }
             catch (Exception ex)
             {
-                logger.LogDebug(ex, "Failed to construct fonts directory path from template directory");
+                LogFontsDirectoryPathFailed(ex);
                 fontsDir = null;
             }
         }
@@ -331,11 +331,11 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             {
                 // Register all fonts in the directory
                 fontProvider.AddDirectory(fontsDir);
-                logger.LogDebug("Registered fonts from directory: {FontsDir}", fontsDir);
+                LogFontsRegistered(fontsDir);
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to register fonts from directory: {FontsDir}", fontsDir);
+                LogFontRegistrationFailed(ex, fontsDir);
             }
         }
 
@@ -369,7 +369,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             if (headings.Count > 0)
             {
                 AddOutlines(doc, headings);
-                logger.LogDebug("Added {Count} outline entry/entries to PDF", headings.Count);
+                LogOutlinesAdded(headings.Count);
             }
 
             if (_overlayOptions.AddPageNumbers)
@@ -381,7 +381,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
                         _overlayOptions.LeftMarginPoints,
                         _overlayOptions.RightMarginPoints);
 
-                logger.LogDebug("Added page numbers to {Count} page(s)", totalPages - 1);
+                LogPageNumbersAdded(totalPages - 1);
             }
         });
     }
@@ -503,4 +503,28 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
                 parentsByLevel.Remove(stale);
         }
     }
+
+    [LoggerMessage(LogLevel.Debug, "Added {Count} outline entry/entries to output PDF")]
+    partial void LogOutputOutlinesAdded(int count);
+
+    [LoggerMessage(LogLevel.Warning, "Failed to delete temporary PDF file: {TempFile}")]
+    partial void LogTemporaryPdfDeletionFailed(Exception exception, string tempFile);
+
+    [LoggerMessage(LogLevel.Debug, "AcroForm creation enabled due to signature blocks in markdown")]
+    partial void LogAcroFormEnabled();
+
+    [LoggerMessage(LogLevel.Debug, "Failed to construct fonts directory path from template directory")]
+    partial void LogFontsDirectoryPathFailed(Exception exception);
+
+    [LoggerMessage(LogLevel.Debug, "Registered fonts from directory: {FontsDir}")]
+    partial void LogFontsRegistered(string fontsDir);
+
+    [LoggerMessage(LogLevel.Warning, "Failed to register fonts from directory: {FontsDir}")]
+    partial void LogFontRegistrationFailed(Exception exception, string fontsDir);
+
+    [LoggerMessage(LogLevel.Debug, "Added {Count} outline entry/entries to PDF")]
+    partial void LogOutlinesAdded(int count);
+
+    [LoggerMessage(LogLevel.Debug, "Added page numbers to {Count} page(s)")]
+    partial void LogPageNumbersAdded(int count);
 }

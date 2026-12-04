@@ -10,13 +10,32 @@ For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -Sk
 
 ## Rules
 
-Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860, CA1848, CA1873 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
 
 XML documentation generation is enabled for both projects so IDE0005 also runs during compilation. Production API documentation remains subject to CS1591. The test project explicitly exempts CS1591 only, since test methods describe behavior through their names and do not form a published API. All other compiler and analyzer diagnostics remain subject to the existing quality rules.
 
 The project boundary and source syntax guards enforce the four production assemblies and test assembly, the reviewed dependency graph, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. Domain and Application reference no third-party packages; CLI code must not use iText or Markdig. See [architecture](ARCHITECTURE.md). The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
 
 PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
+
+## Structured logging
+
+Use the source-generated `LoggerMessageAttribute` pattern already adopted in `PdfMerger` for all application `ILogger` calls. Declare the containing class partial and define private partial log methods with compile-time message templates, explicit levels and strongly typed arguments. Retain the injected logger; the .NET logging source generator uses the primary-constructor logger. For exceptions, use an `Exception` parameter rather than embedding exception text in a template. Do not use the allocating `LoggerExtensions.LogDebug/LogInformation/LogWarning/LogError` pattern, interpolated message templates or manual string formatting.
+
+```csharp
+public partial class Renderer(ILogger<Renderer> logger)
+{
+    public void RenderPage(int page)
+    {
+        LogPageRendered(page);
+    }
+
+    [LoggerMessage(LogLevel.Information, "Rendered page {Page}")]
+    partial void LogPageRendered(int page);
+}
+```
+
+The generated method checks whether the level is enabled before writing a message, avoids params-array allocations and avoids boxing supported value-type parameters. **CA1848 and CA1873 are errors**. The generated method cannot prevent expensive work in arguments evaluated before the method is entered; for expensive calls, formatting, enumeration or serialization used only for logging, use an explicit `logger.IsEnabled(level)` guard before evaluating those arguments. Do not add blanket suppressions or set `SkipEnabledCheck` merely to silence a diagnostic. Preserve message templates, severities and exception propagation during refactoring. CLI usage/errors written directly to the console and the low-level best-effort filesystem Trace fallback are separate from ILogger messages.
 
 ## JSON dependencies
 
