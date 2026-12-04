@@ -140,7 +140,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var leftMargin = _overlayOptions.LeftMarginPoints;
         var rightMargin = _overlayOptions.RightMarginPoints;
 
-        var style = FormattableString.Invariant($"""
+        var style = FormattableString.Invariant($$"""
                       <style>
                           body {
                               font-family: {{fontFamily}};
