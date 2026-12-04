@@ -4,9 +4,10 @@ param(
     [switch] $SkipPull,
     [switch] $ApplyFormat,
     [switch] $IncludePublish,
+    # Retained for compatibility with existing invocations. Coverage is always enabled.
     [switch] $IncludeCoverage,
-    [ValidateRange(0, 100)][double] $MinimumLineCoverage = 0,
-    [ValidateRange(0, 100)][double] $MinimumBranchCoverage = 0,
+    [ValidateRange(95, 100)][double] $MinimumLineCoverage = 95,
+    [ValidateRange(90, 100)][double] $MinimumBranchCoverage = 90,
     [switch] $IncludeFormat,
     [switch] $NoProgress,
     [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release'
@@ -35,13 +36,10 @@ if ($ApplyFormat) {
 }
 Add-Step 'format' 'dotnet' @('format', $solution, '--verify-no-changes', '--no-restore')
 Add-Step 'build' 'dotnet' @('build', $solution, '-c', $Configuration, '--no-restore')
-$coverageEnabled = $IncludeCoverage -or $MinimumLineCoverage -gt 0 -or $MinimumBranchCoverage -gt 0
 $testArguments = @('test', '--project', $testProject, '--configuration', $Configuration, '--no-build', '--no-restore', '--no-ansi', '--no-progress', '--results-directory', $logRoot, '--', '--show-test-results', 'failed', '--report-trx', '--report-trx-filename', 'tests.trx')
-if ($coverageEnabled) {
-    $testArguments += @('--coverage', '--coverage-output-format', 'cobertura',
-        '--coverage-output', (Join-Path $logRoot 'coverage.cobertura.xml'),
-        '--coverage-settings', (Join-Path $PSScriptRoot 'coverage.settings.xml'))
-}
+$testArguments += @('--coverage', '--coverage-output-format', 'cobertura',
+    '--coverage-output', (Join-Path $logRoot 'coverage.cobertura.xml'),
+    '--coverage-settings', (Join-Path $PSScriptRoot 'coverage.settings.xml'))
 Add-Step 'test' 'dotnet' $testArguments
 if ($IncludePublish) {
     Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
@@ -73,25 +71,24 @@ try {
                     throw 'Empty or failed test report.'
                 }
                 Write-Host "Tests: $($counts.total) total, $($counts.passed) passed, $($counts.failed) failed"
-                if ($coverageEnabled) {
-                    $coverageFile = Join-Path $logRoot 'coverage.cobertura.xml'
-                    if (-not (Test-Path $coverageFile)) { throw 'Missing coverage report.' }
-                    [xml] $coverage = Get-Content $coverageFile -Raw
-                    $coverageRoot = $coverage.DocumentElement
-                    $validLines = [long] $coverageRoot.GetAttribute('lines-valid')
-                    if ($validLines -le 0) { throw 'Coverage report contains no coverable lines.' }
-                    $lineCoverage = 100.0 * [long] $coverageRoot.GetAttribute('lines-covered') / $validLines
-                    $validBranches = [long] $coverageRoot.GetAttribute('branches-valid')
-                    $branchCoverage = if ($validBranches -gt 0) {
-                        100.0 * [long] $coverageRoot.GetAttribute('branches-covered') / $validBranches
-                    } else { $null }
-                    Write-Host ("Line coverage: {0:F2}%" -f $lineCoverage)
-                    if ($null -ne $branchCoverage) { Write-Host ("Branch coverage: {0:F2}%" -f $branchCoverage) }
-                    else { Write-Host 'Branch coverage: not reported by collector.' }
-                    if ($lineCoverage -lt $MinimumLineCoverage) { throw "Line coverage is below $MinimumLineCoverage%." }
-                    if ($MinimumBranchCoverage -gt 0 -and ($null -eq $branchCoverage -or $branchCoverage -lt $MinimumBranchCoverage)) {
-                        throw "Branch coverage is unavailable or below $MinimumBranchCoverage%."
-                    }
+                $coverageFile = Join-Path $logRoot 'coverage.cobertura.xml'
+                if (-not (Test-Path $coverageFile)) { throw 'Missing coverage report.' }
+                [xml] $coverage = Get-Content $coverageFile -Raw
+                $coverageRoot = $coverage.DocumentElement
+                $validLines = [long] $coverageRoot.GetAttribute('lines-valid')
+                if ($validLines -le 0) { throw 'Coverage report contains no coverable lines.' }
+                $lineCoverage = 100.0 * [long] $coverageRoot.GetAttribute('lines-covered') / $validLines
+                $validBranches = [long] $coverageRoot.GetAttribute('branches-valid')
+                $branchCoverage = if ($validBranches -gt 0) {
+                    100.0 * [long] $coverageRoot.GetAttribute('branches-covered') / $validBranches
+                } else { $null }
+                Write-Host ("Line coverage: {0:F2}%" -f $lineCoverage)
+                if ($null -ne $branchCoverage) { Write-Host ("Branch coverage: {0:F2}%" -f $branchCoverage) }
+                else { Write-Host 'Branch coverage: not reported by collector.' }
+                Write-Host ("Required coverage: {0:F2}% lines, {1:F2}% branches" -f $MinimumLineCoverage, $MinimumBranchCoverage)
+                if ($lineCoverage -lt $MinimumLineCoverage) { throw "Line coverage is below $MinimumLineCoverage%." }
+                if ($null -eq $branchCoverage -or $branchCoverage -lt $MinimumBranchCoverage) {
+                    throw "Branch coverage is unavailable or below $MinimumBranchCoverage%."
                 }
             }
             if ($step.Name -eq 'audit' -and (Select-String -Path $log -Pattern 'https://github.com/advisories/|https://www.nuget.org/packages/.+vulnerab' -Quiet)) {

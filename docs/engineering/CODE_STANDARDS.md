@@ -4,7 +4,7 @@ Adapted from the InvoiceBuddy development branch: .NET 11, C# 15, centrally mana
 
 ## Mandatory gates
 
-Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report, and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
+Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report and mandatory coverage gates (at least 95% lines and 90% branches), and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
 
 For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat`, review the diff, then rerun the verification gate. Use `pwsh ./scripts/Invoke-CodeStyleAudit.ps1 -NoRestore` for read-only advisory findings.
 
@@ -28,4 +28,4 @@ Publish PDFs only via the same-directory staging mechanism. Never delete or trun
 
 ## Coverage scope
 
-The production assembly is measured using native MTP coverage. Only the SDK-generated `obj/**/RegexGenerator.g.cs` source is excluded from coverage via the collector's source filter. Do not exclude authored methods, compiler-generated closures, async state machines or entire renderer types. Regex behavior must still be exercised through the application's public behavior. The pre-filter report measured 80.49% lines and 71.89% branches; the equivalent authored-source baseline was 89.21% lines (1174/1316) and 80.31% branches (734/914). Coverage targets remain opt-in at 95% lines and 90% branches until a new local baseline has passed.
+The production assembly is measured using native MTP coverage. Only the SDK-generated `obj/**/RegexGenerator.g.cs` source is excluded from coverage via the collector's source filter. Do not exclude authored methods, compiler-generated closures, async state machines or entire renderer types. Regex behavior must still be exercised through the application's public behavior. The pre-filter report measured 80.49% lines and 71.89% branches; the equivalent authored-source baseline was 89.21% lines (1174/1316) and 80.31% branches (734/914). The Windows Release validation on 2026-12-04 passed 173 tests with 95.67% line and 90.59% branch coverage; publication and explicit 95%/90% thresholds also passed. All default validation runs now collect coverage and enforce minimum floors of 95% lines and 90% branches, including the optional pre-commit hook. Explicit threshold parameters may raise but never lower these floors. Missing coverage reports or branch metrics fail validation. `-IncludeCoverage` is retained for compatibility but is no longer required.

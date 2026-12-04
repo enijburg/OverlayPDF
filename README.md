@@ -352,9 +352,10 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 ### Coverage and performance
 
 ```powershell
-pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeCoverage
-pwsh ./scripts/Invoke-Validation.ps1 -IncludeCoverage -MinimumLineCoverage 95 -MinimumBranchCoverage 90
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
+# Optionally require stricter coverage than the mandatory floors:
+pwsh ./scripts/Invoke-Validation.ps1 -MinimumLineCoverage 96 -MinimumBranchCoverage 91
 pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
 ```
 
-Coverage is limited to the production assembly and excludes only SDK-generated regex implementation source files; authored code remains in scope. Thresholds are opt-in until a validated baseline is established; a missing branch metric fails an explicitly requested branch gate. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+Coverage is limited to the production assembly and excludes only SDK-generated regex implementation source files; authored code remains in scope. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The validated Windows Release baseline on 2026-12-04 is 173 passing tests, 95.67% line coverage and 90.59% branch coverage. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
