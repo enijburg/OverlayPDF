@@ -385,7 +385,7 @@ public sealed class PdfGeneratorSignatureTests
         });
 
         var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
-        var markdownProcessor = new Markdown.MarkdownProcessor(mermaidRenderer);
+        var markdownProcessor = new MarkdownProcessor(mermaidRenderer);
 
         var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance;
 
