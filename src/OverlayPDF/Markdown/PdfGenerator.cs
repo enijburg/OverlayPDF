@@ -44,8 +44,9 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var tempContentPdf = Path.ChangeExtension(Path.GetTempFileName(), ".pdf");
         try
         {
-            // Generate PDF with margins already applied in the content
-            GeneratePdfFromMarkdown(markdownPath, tempContentPdf, pageSize);
+            // Render intermediate content without final document decorations.
+            // Page numbers and bookmarks are added after the template pages are composed.
+            RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false);
 
             // Now merge with templates, preserving form fields
             using var contentPdfDoc = new PdfDocument(new PdfReader(tempContentPdf));
@@ -161,7 +162,10 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
     /// <summary>
     /// Generates a PDF from markdown content.
     /// </summary>
-    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize)
+    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize) =>
+        RenderMarkdownContent(markdownPath, outputPdfPath, pageSize, finalizeDocument: true);
+
+    private void RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
     {
         // Read markdown
         var markdown = File.ReadAllText(markdownPath);
@@ -393,7 +397,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
 
         // Post-process: reopen the generated PDF to add bookmarks and/or page numbers.
         // Both operations share a single stamping pass to avoid extra file I/O.
-        if (headings.Count > 0 || _overlayOptions.AddPageNumbers)
+        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
             PostProcessPdf(outputPdfPath, headings);
     }
 

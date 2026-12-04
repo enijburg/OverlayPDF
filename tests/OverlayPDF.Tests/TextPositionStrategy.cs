@@ -6,7 +6,7 @@ using OverlayPDF.Utilities;
 namespace OverlayPDF.Tests;
 
 /// <summary>
-/// Simple iText text extraction listener that records the x-coordinate of text
+/// Simple iText text extraction listener that records text and x-coordinates
 /// rendered near the bottom of the page, at the y-coordinate where page numbers
 /// are drawn by <see cref="PdfPageRenderer"/>. Used by tests to verify page number
 /// horizontal alignment.
@@ -23,7 +23,11 @@ internal sealed class TextPositionStrategy : IEventListener
     /// The x-coordinate of the first character of the text found near the page-number
     /// y-coordinate, or <c>null</c> if no such text was encountered.
     /// </summary>
-    public float? X { get; private set; }
+    private readonly List<(string Text, float X)> _entries = [];
+
+    public IReadOnlyList<(string Text, float X)> Entries => _entries;
+
+    public float? X => _entries.Count == 0 ? null : _entries[0].X;
 
     public void EventOccurred(IEventData data, EventType type)
     {
@@ -38,8 +42,7 @@ internal sealed class TextPositionStrategy : IEventListener
         if (Math.Abs(y - PdfPageRenderer.PageNumberY) > YTolerance)
             return;
 
-        if (X is null)
-            X = baseline.GetStartPoint().Get(0);
+        _entries.Add((renderInfo.GetText(), baseline.GetStartPoint().Get(0)));
     }
 
     public ICollection<EventType> GetSupportedEvents() =>

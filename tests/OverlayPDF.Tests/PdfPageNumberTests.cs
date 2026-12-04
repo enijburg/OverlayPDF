@@ -46,6 +46,8 @@ public sealed class PdfPageNumberTests
             using var pdfDocWithout = new PdfDocument(new PdfReader(outputPdfPath));
             var totalPages = pdfDocWithout.GetNumberOfPages();
             Assert.IsGreaterThanOrEqualTo(2, totalPages, "PDF should have at least 2 pages");
+            for (var i = 1; i <= totalPages; i++)
+                Assert.IsEmpty(ReadFooter(pdfDocWithout.GetPage(i)).Entries, $"Unexpected footer on page {i}");
 
             // With page numbers disabled the extracted text should be the same whether
             // page numbers are enabled or not. Verify by comparing against the enabled variant.
@@ -56,6 +58,7 @@ public sealed class PdfPageNumberTests
             try
             {
                 using var pdfDocWith = new PdfDocument(new PdfReader(outputWithNumbers));
+                AssertPageNumbers(pdfDocWith);
 
                 var page2Without = PdfTextExtractor.GetTextFromPage(pdfDocWithout.GetPage(2)).Trim();
                 var page2With = PdfTextExtractor.GetTextFromPage(pdfDocWith.GetPage(2)).Trim();
@@ -94,11 +97,7 @@ public sealed class PdfPageNumberTests
             var totalPages = pdfDoc.GetNumberOfPages();
             Assert.IsGreaterThanOrEqualTo(2, totalPages, "PDF should have at least 2 pages");
 
-            // The number "2" should appear as isolated text on page 2 (the page number).
-            // We check that the extracted text, when split into tokens, contains "2".
-            var page2Text = PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(2)).Trim();
-            var tokens = page2Text.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            Assert.Contains("2", tokens);
+            AssertPageNumbers(pdfDoc);
         }
         finally
         {
@@ -132,6 +131,7 @@ public sealed class PdfPageNumberTests
             var page1With = PdfTextExtractor.GetTextFromPage(pdfWith.GetPage(1)).Trim();
             var page1Without = PdfTextExtractor.GetTextFromPage(pdfWithout.GetPage(1)).Trim();
             Assert.AreEqual(page1Without, page1With);
+            AssertPageNumbers(pdfWith);
 
             // Page 2 should have extra content (the page number) when enabled.
             var page2With = PdfTextExtractor.GetTextFromPage(pdfWith.GetPage(2)).Trim();
@@ -168,10 +168,7 @@ public sealed class PdfPageNumberTests
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             Assert.IsGreaterThanOrEqualTo(2, pdfDoc.GetNumberOfPages(), "PDF should have at least 2 pages");
 
-            // Page number "2" must appear on page 2 regardless of alignment.
-            var page2Text = PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(2)).Trim();
-            var tokens = page2Text.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            Assert.Contains("2", tokens);
+            AssertPageNumbers(pdfDoc);
         }
         finally
         {
@@ -220,6 +217,35 @@ public sealed class PdfPageNumberTests
         finally
         {
             Cleanup(markdownPath, leftPdfPath, centerPdfPath, rightPdfPath, firstTemplatePath, contTemplatePath);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void GeneratePdfFromMarkdown_WithoutTemplates_RespectsPageNumberOption(bool addPageNumbers)
+    {
+        var (markdownPath, outputPdfPath, _, _) = CreateTempPaths("standalone");
+        File.WriteAllText(markdownPath, MultiPageMarkdown);
+
+        try
+        {
+            CreatePdfGenerator(addPageNumbers).GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
+            using var pdf = new PdfDocument(new PdfReader(outputPdfPath));
+            Assert.IsGreaterThanOrEqualTo(2, pdf.GetNumberOfPages());
+            if (addPageNumbers)
+            {
+                AssertPageNumbers(pdf);
+            }
+            else
+            {
+                for (var i = 1; i <= pdf.GetNumberOfPages(); i++)
+                    Assert.IsEmpty(ReadFooter(pdf.GetPage(i)).Entries, $"Unexpected footer on page {i}");
+            }
+        }
+        finally
+        {
+            Cleanup(markdownPath, outputPdfPath);
         }
     }
 
@@ -281,11 +307,24 @@ public sealed class PdfPageNumberTests
     /// Extracts the x-coordinate of the page number text at the bottom of the page.
     /// Returns null if no text is found near the expected page number y-position.
     /// </summary>
-    private static float? GetPageNumberXPosition(PdfPage page)
+    private static float? GetPageNumberXPosition(PdfPage page) => ReadFooter(page).X;
+
+    private static TextPositionStrategy ReadFooter(PdfPage page)
     {
         var strategy = new TextPositionStrategy();
         var processor = new PdfCanvasProcessor(strategy);
         processor.ProcessPageContent(page);
-        return strategy.X;
+        return strategy;
+    }
+
+    private static void AssertPageNumbers(PdfDocument pdf)
+    {
+        Assert.IsEmpty(ReadFooter(pdf.GetPage(1)).Entries, "First page must not be numbered");
+        for (var i = 2; i <= pdf.GetNumberOfPages(); i++)
+        {
+            var entries = ReadFooter(pdf.GetPage(i)).Entries;
+            Assert.HasCount(1, entries, $"Page {i} must contain exactly one page number");
+            Assert.AreEqual(i.ToString(System.Globalization.CultureInfo.InvariantCulture), entries[0].Text);
+        }
     }
 }
