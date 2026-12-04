@@ -1,0 +1,12 @@
+# Repository instructions
+
+Follow [engineering standards](docs/engineering/CODE_STANDARDS.md). Preserve existing CLI, template, PDF, Markdown, Mermaid, signature, link and bookmark behavior. Keep the executable composition root separate from rendering responsibilities; keep PDF and Markdown dependencies at their owning boundaries. Do not introduce unrelated architectural refactoring in a quality-only change.
+
+- Use .NET 11, C# 15, SDK analyzer level 11.0, nullable analysis, deterministic builds, warnings as errors, central package versions and mandatory build-time style enforcement.
+- Use file-scoped namespaces matching physical ownership, exact-type collection expressions (IDE0300–IDE0306), target-typed creation (IDE0090) and collection properties (CA1860). Prefer primary constructors and pattern matching where appropriate. No null-forgiving operators to bypass invariants, blanket suppressions or reflection-based private-state access.
+- Use MSTest.Sdk 4.5.3 with native MTP and specific assertions (MSTEST0037). No legacy test SDK, xUnit, CollectionAssert or StringAssert. Keep tests isolated and use unique temporary files.
+- Run the mandatory validation script before marking changes ready; review advisory diagnostics using the code-style audit. Never claim unexecuted checks passed.
+- Preserve PDF semantics and layout; test output content, annotations and fields rather than file existence alone. Keep private documents and fonts out of Git.
+- No automatic CI or signing prerequisites are introduced by this migration.
+
+Install optional local hook: `git config --local core.hooksPath .githooks`.

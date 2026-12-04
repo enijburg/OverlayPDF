@@ -1,0 +1,81 @@
+#requires -Version 7.0
+[CmdletBinding()]
+param(
+    [switch] $SkipPull,
+    [switch] $ApplyFormat,
+    [switch] $IncludePublish,
+    [switch] $IncludeFormat,
+    [switch] $NoProgress,
+    [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release'
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$root = Split-Path -Parent $PSScriptRoot
+$logRoot = Join-Path $root ('artifacts/validation/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
+Write-Host "Logs: $logRoot"
+$solution = 'OverlayPDF.slnx'
+$testProject = 'tests/OverlayPDF.Tests/OverlayPDF.Tests.csproj'
+$steps = [System.Collections.Generic.List[object]]::new()
+function Add-Step([string] $Name, [string] $Executable, [string[]] $Arguments) {
+    $steps.Add(@{ Name = $Name; Executable = $Executable; Arguments = $Arguments })
+}
+if (-not $SkipPull) { Add-Step 'pull' 'git' @('pull', '--ff-only') }
+Add-Step 'revision' 'git' @('rev-parse', 'HEAD')
+Add-Step 'sdk' 'dotnet' @('--version')
+Add-Step 'restore' 'dotnet' @('restore', $solution, '--force-evaluate', '-p:NuGetAudit=true', '-p:NuGetAuditMode=all', '-p:NuGetAuditLevel=low')
+Add-Step 'audit' 'dotnet' @('list', $solution, 'package', '--vulnerable', '--include-transitive', '--no-restore')
+if ($ApplyFormat) {
+    Add-Step 'format-fix' 'dotnet' @('format', $solution, '--no-restore')
+    Add-Step 'style-fix' 'dotnet' @('format', 'style', $solution, '--no-restore', '--severity', 'error')
+    Add-Step 'analyzer-fix' 'dotnet' @('format', 'analyzers', $solution, '--no-restore', '--severity', 'error')
+}
+Add-Step 'format' 'dotnet' @('format', $solution, '--verify-no-changes', '--no-restore')
+Add-Step 'build' 'dotnet' @('build', $solution, '-c', $Configuration, '--no-restore')
+Add-Step 'test' 'dotnet' @('test', '--project', $testProject, '--configuration', $Configuration, '--no-build', '--no-restore', '--no-ansi', '--no-progress', '--results-directory', $logRoot, '--', '--show-test-results', 'failed', '--report-trx', '--report-trx-filename', 'tests.trx')
+if ($IncludePublish) {
+    Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
+}
+Add-Step 'diff' 'git' @('diff', '--check')
+Add-Step 'staged-diff' 'git' @('diff', '--cached', '--check')
+$failed = $false
+$index = 0
+Push-Location $root
+try {
+    foreach ($step in $steps) {
+        $index++
+        if ($failed) {
+            Write-Host "[$index/$($steps.Count)] $($step.Name) NOT RUN"
+            continue
+        }
+        $log = Join-Path $logRoot ($step.Name + '.log')
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $arguments = $step.Arguments
+        try {
+            & $step.Executable @arguments 2>&1 | ForEach-Object { "$_" } | Set-Content -Path $log
+            $code = $LASTEXITCODE
+            if ($step.Name -eq 'test' -and $code -eq 0) {
+                $report = Join-Path $logRoot 'tests.trx'
+                if (-not (Test-Path $report)) { throw 'Missing TRX report.' }
+                [xml] $trx = Get-Content $report -Raw
+                $counts = $trx.TestRun.ResultSummary.Counters
+                if ([int] $counts.total -le 0 -or [int] $counts.executed -le 0 -or [int] $counts.failed -gt 0) {
+                    throw 'Empty or failed test report.'
+                }
+                Write-Host "Tests: $($counts.total) total, $($counts.passed) passed, $($counts.failed) failed"
+            }
+            if ($step.Name -eq 'audit' -and (Select-String -Path $log -Pattern 'https://github.com/advisories/|https://www.nuget.org/packages/.+vulnerab' -Quiet)) {
+                throw 'Vulnerability findings require review.'
+            }
+            if ($code -ne 0) { throw "Exit code $code" }
+            Write-Host "[$index/$($steps.Count)] $($step.Name) + PASSED $($watch.Elapsed.ToString('hh\:mm\:ss'))"
+        } catch {
+            $failed = $true
+            Write-Host "[$index/$($steps.Count)] $($step.Name) ! FAILED: $_"
+            if (Test-Path $log) { Get-Content $log | Out-Host }
+        }
+    }
+} finally { Pop-Location }
+if ($failed) { Write-Host 'Validation summary: FAILED'; exit 1 }
+Write-Host 'Validation summary: PASSED'
+exit 0

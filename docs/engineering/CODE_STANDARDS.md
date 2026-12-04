@@ -1,0 +1,17 @@
+# Coding and validation standards
+
+Adapted from the InvoiceBuddy development branch: .NET 11, C# 15, centrally managed NuGet dependencies, SDK analyzers, native MSTest/MTP and local validation.
+
+## Mandatory gates
+
+Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report, and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
+
+For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat`, review the diff, then rerun the verification gate. Use `pwsh ./scripts/Invoke-CodeStyleAudit.ps1 -NoRestore` for read-only advisory findings.
+
+## Rules
+
+Apply the error-level IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+
+The project boundary and source syntax guards enforce the two-project structure, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
+
+PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.

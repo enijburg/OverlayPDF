@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+git diff --cached --check
+if ! git diff --quiet; then
+    echo "Stage or discard unstaged changes before validating the commit." >&2
+    exit 1
+fi
+while IFS= read -r -d '' file; do
+    case "$file" in
+        *.cs|*.csproj|*.props|*.targets|*.slnx|*.json|*.editorconfig|*.ps1|*.sh)
+            echo "Stage untracked build input: $file" >&2
+            exit 1
+            ;;
+    esac
+done < <(git ls-files --others --exclude-standard -z)
+pwsh -NoProfile -File scripts/Invoke-Validation.ps1 -SkipPull -NoProgress
