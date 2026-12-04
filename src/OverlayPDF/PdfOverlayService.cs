@@ -1,124 +1,50 @@
-﻿using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Configuration;
-using Path = System.IO.Path;
 using iText.Kernel.Geom;
+using Microsoft.Extensions.Logging;
+using OverlayPDF.Cli;
 using OverlayPDF.Markdown;
+using OverlayPDF.Utilities;
+using Path = System.IO.Path;
 
 namespace OverlayPDF;
 
-/// <summary>
-/// Background service that orchestrates PDF overlay operations.
-/// </summary>
-public class PdfOverlayService(
+internal sealed class PdfOverlayService(
     ILogger<PdfOverlayService> logger,
-    IOptions<PdfOverlayOptions> options,
-    IHostApplicationLifetime hostApplicationLifetime,
-    IConfiguration configuration,
     PdfGenerator pdfGenerator,
     PdfMerger pdfMerger)
-    : BackgroundService
 {
-    private readonly PdfOverlayOptions _overlayOptions = options.Value;
-
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    internal CliExitCode Execute(CliRequest request)
     {
-        // This implementation is synchronous because the iText library does not support asynchronous operations.
-
-        // Use configured InputFile, respects -t flag and other settings
-        var filename = configuration["InputFile"] ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(filename))
+        try
         {
-            logger.LogError("No input file specified.");
-            return Task.CompletedTask;
-        }
-
-        if (!File.Exists(filename))
-        {
-            logger.LogError("The input file does not exist. {Filename}", filename);
-            return Task.CompletedTask;
-        }
-
-        logger.LogInformation("Applying templates to: '{Filename}'", Path.GetFileName(filename));
-
-        var outputFilename = Path.Combine(Path.GetDirectoryName(filename)!,
-            $"{Path.GetFileNameWithoutExtension(filename)}_{configuration["FileSuffix"]}.pdf");
-
-        var inputExtension = Path.GetExtension(filename);
-
-        var noTemplate = string.Equals(configuration["NoTemplate"], "true", StringComparison.OrdinalIgnoreCase);
-
-        if (noTemplate && inputExtension.Equals(".md", StringComparison.OrdinalIgnoreCase))
-        {
-            // Render markdown directly to PDF without applying templates/stationary
-            try
+            if (request.FirstTemplatePath is not string first || request.ContinuationTemplatePath is not string continuation)
             {
-                var pageSize = PageSize.A4;
-                pdfGenerator.GeneratePdfFromMarkdown(filename, outputFilename, pageSize);
-                logger.LogInformation("Generated PDF from markdown without template: {Output}", outputFilename);
+                pdfGenerator.GeneratePdfFromMarkdown(request.InputPath, request.OutputPath, PageSize.A4);
             }
-            catch (Exception e)
+            else if (Path.GetExtension(request.InputPath).Equals(".md", StringComparison.OrdinalIgnoreCase))
             {
-                logger.LogError(e, "Failed to generate PDF from markdown without template. Error: {Message}", e.Message);
+                pdfGenerator.GeneratePdfFromMarkdownWithTemplates(request.InputPath, request.OutputPath, first, continuation);
+            }
+            else
+            {
+                pdfMerger.MergePdfsWithTwoTemplates(request.InputPath, request.OutputPath, first, continuation);
             }
 
-            hostApplicationLifetime.StopApplication();
-            return Task.CompletedTask;
+            logger.LogInformation("Generated PDF: {Output}", request.OutputPath);
+            return CliExitCode.Success;
         }
-
-        var firstTemplatePath = Path.Combine(_overlayOptions.TemplateDirectory, _overlayOptions.FirstPageTemplate);
-        var continuationTemplatePath =
-            Path.Combine(_overlayOptions.TemplateDirectory, _overlayOptions.ContinuationPageTemplate);
-
-        if (!File.Exists(firstTemplatePath) || !File.Exists(continuationTemplatePath))
+        catch (OutputPublicationException ex)
         {
-            logger.LogError("""
-                            The template files do not exist:
-                            First template: {FirstTemplatePath},
-                            Continuation template: {ContinuationTemplatePath}
-                            """, firstTemplatePath, continuationTemplatePath);
-            return Task.CompletedTask;
+            logger.LogError(ex, "Unable to publish output: {Output}", request.OutputPath);
+            return CliExitCode.OutputUnavailable;
         }
-
-        // Log the templates that will be applied
-        logger.LogInformation("""
-                              Using templates:
-                              First page: {FirstTemplatePath},
-                              Continuation pages: {ContinuationTemplatePath}
-                              """, firstTemplatePath, continuationTemplatePath);
-
-        // If input is markdown, render it directly with templates applied
-        if (inputExtension.Equals(".md", StringComparison.OrdinalIgnoreCase))
+        catch (OperationCanceledException)
         {
-            try
-            {
-                // Generate PDF from markdown with templates applied directly
-                pdfGenerator.GeneratePdfFromMarkdownWithTemplates(filename, outputFilename, firstTemplatePath, continuationTemplatePath);
-                logger.LogInformation("Generated PDF from markdown with templates: {Output}", outputFilename);
-            }
-            catch (Exception e)
-            {
-                logger.LogError(e, "Failed to generate PDF from markdown. Error: {Message}, StackTrace: {StackTrace}", e.Message, e.StackTrace);
-            }
+            return CliExitCode.Cancelled;
         }
-        else
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // For regular PDFs, use the merger
-            try
-            {
-                pdfMerger.MergePdfsWithTwoTemplates(filename, outputFilename, firstTemplatePath, continuationTemplatePath);
-                logger.LogInformation("New file generated: {Output}", outputFilename);
-            }
-            catch (Exception e)
-            {
-                logger.LogError(e, "An error occurred while applying the templates.");
-            }
+            logger.LogError(ex, "PDF processing failed: {Input}", request.InputPath);
+            return CliExitCode.ProcessingFailed;
         }
-
-        hostApplicationLifetime.StopApplication();
-
-        return Task.CompletedTask;
     }
 }

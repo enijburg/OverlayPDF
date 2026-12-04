@@ -9,7 +9,7 @@ namespace OverlayPDF.Markdown;
 /// Supports <c>flowchart LR</c>, <c>TD</c>, <c>TB</c>, <c>RL</c>, and <c>BT</c> directions,
 /// styled nodes, edge labels, dashed/thick edges, and subgraph grouping.
 /// </summary>
-public partial class FlowchartRenderer
+public static partial class FlowchartRenderer
 {
     private const double CharWidth = 7.2;
     private const double FontSize = 13;
@@ -65,7 +65,8 @@ public partial class FlowchartRenderer
     private sealed class FlowModel
     {
         public FlowDir Direction { get; set; } = FlowDir.TD;
-        public Dictionary<string, FlowNode> Nodes { get; } = new(StringComparer.Ordinal);
+        // The default string equality comparer is ordinal and case-sensitive.
+        public Dictionary<string, FlowNode> Nodes { get; } = [];
         public List<FlowEdge> Edges { get; } = [];
         public List<FlowSubgraph> Subgraphs { get; } = [];
     }
@@ -94,7 +95,7 @@ public partial class FlowchartRenderer
     /// <summary>
     /// Renders a Mermaid flowchart definition to an inline SVG string.
     /// </summary>
-    public string RenderToSvg(string definition)
+    public static string RenderToSvg(string definition)
     {
         var model = Parse(definition);
         if (model.Nodes.Count == 0)
@@ -113,7 +114,7 @@ public partial class FlowchartRenderer
         var model = new FlowModel();
         var lines = definition.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
         var sgStack = new Stack<FlowSubgraph>();
-        var deferredStyles = new List<(string Id, string Props)>();
+        List<(string Id, string Props)> deferredStyles = [];
 
         foreach (var raw in lines)
         {
@@ -218,7 +219,7 @@ public partial class FlowchartRenderer
 
                 if (prevId is not null && targetId is not null)
                 {
-                    model.Edges.Add(new FlowEdge(prevId, targetId, label, style, arrow));
+                    model.Edges.Add(new(prevId, targetId, label, style, arrow));
                     prevId = targetId;
                 }
             }
@@ -337,8 +338,8 @@ public partial class FlowchartRenderer
     {
         if (model.Nodes.Count == 0) return;
 
-        var outgoing = new Dictionary<string, List<string>>();
-        var incoming = new Dictionary<string, List<string>>();
+        Dictionary<string, List<string>> outgoing = [];
+        Dictionary<string, List<string>> incoming = [];
         foreach (var nid in model.Nodes.Keys) { outgoing[nid] = []; incoming[nid] = []; }
 
         foreach (var e in model.Edges)
@@ -476,7 +477,7 @@ public partial class FlowchartRenderer
             // Returns the secondary-axis centres of neighbouring nodes on the given side.
             List<double> NeighborCenters(bool usePreds)
             {
-                var result = new List<double>();
+                List<double> result = [];
                 foreach (var e in model.Edges)
                 {
                     var nbId = usePreds ? (e.To == node.Id ? e.From : null)
@@ -637,28 +638,28 @@ public partial class FlowchartRenderer
                     $"<line x1=\"{n.X + n.W - 6:0.#}\" y1=\"{n.Y:0.#}\" x2=\"{n.X + n.W - 6:0.#}\" y2=\"{n.Y + n.H:0.#}\" stroke=\"{n.Stroke}\" stroke-width=\"1\" />"));
                 break;
             case NodeShape.Hexagon:
-            {
-                var off = n.W * 0.15;
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<polygon points=\"{n.X + off:0.#},{n.Y:0.#} {n.X + n.W - off:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - off:0.#},{n.Y + n.H:0.#} {n.X + off:0.#},{n.Y + n.H:0.#} {n.X:0.#},{cy:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                break;
-            }
+                {
+                    var off = n.W * 0.15;
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<polygon points=\"{n.X + off:0.#},{n.Y:0.#} {n.X + n.W - off:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - off:0.#},{n.Y + n.H:0.#} {n.X + off:0.#},{n.Y + n.H:0.#} {n.X:0.#},{cy:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    break;
+                }
             case NodeShape.Asymmetric:
                 sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                     $"<polygon points=\"{n.X:0.#},{n.Y:0.#} {n.X + n.W - 10:0.#},{n.Y:0.#} {n.X + n.W:0.#},{cy:0.#} {n.X + n.W - 10:0.#},{n.Y + n.H:0.#} {n.X:0.#},{n.Y + n.H:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
                 break;
             case NodeShape.Cylinder:
-            {
-                var ry = CylinderCapRadius; // y-radius of the top/bottom ellipse caps
-                var rx = n.W / 2;
-                // Body: left side down, bottom arc, right side up, top arc (back).
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<path d=\"M {n.X:0.#},{n.Y + ry:0.#} A {rx:0.#},{ry:0.#} 0 0,0 {n.X + n.W:0.#},{n.Y + ry:0.#} V {n.Y + n.H - ry:0.#} A {rx:0.#},{ry:0.#} 0 0,1 {n.X:0.#},{n.Y + n.H - ry:0.#} Z\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                // Top ellipse drawn last so it appears on top (gives the 3-D cap illusion).
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"<ellipse cx=\"{cx:0.#}\" cy=\"{n.Y + ry:0.#}\" rx=\"{rx:0.#}\" ry=\"{ry:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
-                break;
-            }
+                {
+                    var ry = CylinderCapRadius; // y-radius of the top/bottom ellipse caps
+                    var rx = n.W / 2;
+                    // Body: left side down, bottom arc, right side up, top arc (back).
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<path d=\"M {n.X:0.#},{n.Y + ry:0.#} A {rx:0.#},{ry:0.#} 0 0,0 {n.X + n.W:0.#},{n.Y + ry:0.#} V {n.Y + n.H - ry:0.#} A {rx:0.#},{ry:0.#} 0 0,1 {n.X:0.#},{n.Y + n.H - ry:0.#} Z\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    // Top ellipse drawn last so it appears on top (gives the 3-D cap illusion).
+                    sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                        $"<ellipse cx=\"{cx:0.#}\" cy=\"{n.Y + ry:0.#}\" rx=\"{rx:0.#}\" ry=\"{ry:0.#}\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
+                    break;
+                }
             default: // Rectangle
                 sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                     $"<rect x=\"{n.X:0.#}\" y=\"{n.Y:0.#}\" width=\"{n.W:0.#}\" height=\"{n.H:0.#}\" rx=\"4\" fill=\"{n.Fill}\" stroke=\"{n.Stroke}\" stroke-width=\"1.5\" />"));
@@ -774,11 +775,12 @@ public partial class FlowchartRenderer
         var before = label.LastIndexOf(' ', mid);
         var after = label.IndexOf(' ', mid);
 
-        var splitAt = 0; // initialised explicitly; set in every branch below
-        if (before < 0 && after < 0) return [label];        // No spaces — can't wrap.
-        else if (before < 0) splitAt = after;
-        else if (after < 0) splitAt = before;
-        else splitAt = (mid - before) <= (after - mid) ? before : after;
+        if (before < 0 && after < 0)
+            return [label]; // No spaces — can't wrap.
+
+        var splitAt = before < 0 ? after
+            : after < 0 ? before
+            : (mid - before) <= (after - mid) ? before : after;
 
         return [label[..splitAt], label[(splitAt + 1)..].TrimStart()];
     }

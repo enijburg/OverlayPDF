@@ -1,0 +1,35 @@
+# Coding and validation standards
+
+Adapted from the InvoiceBuddy development branch: .NET 11, C# 15, centrally managed NuGet dependencies, SDK analyzers, native MSTest/MTP and local validation.
+
+## Mandatory gates
+
+Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report and mandatory coverage gates (at least 95% lines and 90% branches), and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
+
+For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat`, review the diff, then rerun the verification gate. Use `pwsh ./scripts/Invoke-CodeStyleAudit.ps1 -NoRestore` for read-only advisory findings.
+
+## Rules
+
+Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+
+XML documentation generation is enabled for both projects so IDE0005 also runs during compilation. Production API documentation remains subject to CS1591. The test project explicitly exempts CS1591 only, since test methods describe behavior through their names and do not form a published API. All other compiler and analyzer diagnostics remain subject to the existing quality rules.
+
+The project boundary and source syntax guards enforce the two-project structure, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
+
+PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
+
+## JSON dependencies
+
+Use the System.Text.Json implementation supplied by .NET 11. iText 9.4.0 already uses System.Text.Json in its .NET Standard assets, but requests Microsoft.Extensions.DependencyModel 1.1.0, which transitively requests Newtonsoft.Json 9.0.1. The application explicitly selects Microsoft.Extensions.DependencyModel 11.0.0 instead. No Newtonsoft.Json package pin or vulnerability suppression is needed. The architecture regression test checks the restored production dependency graph using System.Text.Json. Retire the override only after reviewing the dependency graph of an updated iText release.
+
+## PDF reliability and resource access
+
+Publish PDFs only via the same-directory staging mechanism. Never delete or truncate existing output before rendering and validation complete. Preserve existing source document semantics by stamping rather than flattening pages. Reject signed/certified and encrypted source PDFs. Preserve source geometry; template scaling is explicit. The Markdown resource retriever rejects remote and out-of-root file access and enforces byte limits. Its single scoped CS0618 compatibility exception is required by pdfHTML 6.3.0, whose converter still uses the deprecated StyledXmlParser resource interface. Remove the exception when the library exposes the replacement IO resource interface. Never suppress security or analyzer diagnostics globally.
+
+## Cross-platform validation
+
+On Windows, `pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl` adds Linux validation using Ubuntu-24.04 by default. `Invoke-WslTests.ps1` also supports standalone validation and an explicit Linux mount path. The Windows working tree must be clean; the wrapper exports the committed revision into a temporary native Linux checkout without sharing build intermediates. Both operating systems enforce the same coverage floors and publish gates. Linux reports are copied to `artifacts/wsl-validation`. Native Linux checkouts can run the standard validation script directly. WSL remains an opt-in host capability; no Windows-only dependencies or automatic CI are introduced.
+
+## Coverage scope
+
+The production assembly is measured using native MTP coverage. Only the SDK-generated `obj/**/RegexGenerator.g.cs` source is excluded from coverage via the collector's source filter. Do not exclude authored methods, compiler-generated closures, async state machines or entire renderer types. Regex behavior must still be exercised through the application's public behavior. The pre-filter report measured 80.49% lines and 71.89% branches; the equivalent authored-source baseline was 89.21% lines (1174/1316) and 80.31% branches (734/914). The Windows Release validation on 2026-12-04 passed 173 tests with 95.67% line and 90.59% branch coverage; publication and explicit 95%/90% thresholds also passed. All default validation runs now collect coverage and enforce minimum floors of 95% lines and 90% branches, including the optional pre-commit hook. Explicit threshold parameters may raise but never lower these floors. Missing coverage reports or branch metrics fail validation. `-IncludeCoverage` is retained for compatibility but is no longer required.

@@ -2,10 +2,8 @@ using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Annot;
 using iText.Kernel.Pdf.Navigation;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
-using Xunit;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests;
@@ -17,7 +15,8 @@ namespace OverlayPDF.Tests;
 /// from the intermediate content PDF to the final output PDF, causing all TOC links to
 /// silently fail in the template-overlayed output.
 /// </summary>
-public class PdfGeneratorTemplateLinksTests
+[TestClass]
+public sealed class PdfGeneratorTemplateLinksTests
 {
     // Markdown with a table of contents pointing to multiple sections.
     // Markdig AutoIdentifiers (GitHub mode) generates id="introduction" and id="conclusion".
@@ -38,7 +37,7 @@ public class PdfGeneratorTemplateLinksTests
         This is the conclusion.
         """;
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_NamedDestinationsExist()
     {
         var (markdownPath, outputPdfPath, firstTpl, contTpl) = CreateTempPaths("tpl_dests");
@@ -51,7 +50,7 @@ public class PdfGeneratorTemplateLinksTests
             CreatePdfGenerator()
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, outputPdfPath, firstTpl, contTpl);
 
-            Assert.True(File.Exists(outputPdfPath), "Output PDF should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "Output PDF should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var names = pdfDoc.GetCatalog().GetNameTree(PdfName.Dests).GetNames();
@@ -66,7 +65,7 @@ public class PdfGeneratorTemplateLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_NamedDestinationsPointToValidPages()
     {
         var (markdownPath, outputPdfPath, firstTpl, contTpl) = CreateTempPaths("tpl_valid_pages");
@@ -85,16 +84,16 @@ public class PdfGeneratorTemplateLinksTests
 
             foreach (var (key, value) in names)
             {
-                Assert.IsType<PdfArray>(value);
+                Assert.IsExactInstanceOfType<PdfArray>(value);
                 var destArray = (PdfArray)value;
-                Assert.True(destArray.Size() >= 2,
+                Assert.IsGreaterThanOrEqualTo(2, destArray.Size(),
                     $"Named destination '{key.GetValue()}' should have at least 2 elements (page ref + type)");
 
                 // The first element must be a page dictionary that belongs to this document.
                 var pageObj = destArray.Get(0);
-                Assert.IsType<PdfDictionary>(pageObj);
+                Assert.IsExactInstanceOfType<PdfDictionary>(pageObj);
                 var pageNum = pdfDoc.GetPageNumber((PdfDictionary)pageObj);
-                Assert.True(pageNum >= 1 && pageNum <= totalPages,
+                Assert.IsTrue(pageNum >= 1 && pageNum <= totalPages,
                     $"Named destination '{key.GetValue()}' should reference a valid page (1–{totalPages}), but got {pageNum}");
             }
         }
@@ -104,7 +103,7 @@ public class PdfGeneratorTemplateLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_GoToAnnotationsExist()
     {
         var (markdownPath, outputPdfPath, firstTpl, contTpl) = CreateTempPaths("tpl_goto");
@@ -130,7 +129,7 @@ public class PdfGeneratorTemplateLinksTests
                 }
             }
 
-            Assert.True(goToCount >= 2,
+            Assert.IsGreaterThanOrEqualTo(2, goToCount,
                 $"Expected at least 2 GoTo link annotations for the two TOC entries, but found {goToCount}");
         }
         finally
@@ -139,7 +138,7 @@ public class PdfGeneratorTemplateLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_NoHashUriAnnotationsRemain()
     {
         var (markdownPath, outputPdfPath, firstTpl, contTpl) = CreateTempPaths("tpl_uri");
@@ -163,7 +162,7 @@ public class PdfGeneratorTemplateLinksTests
                     if (!PdfName.URI.Equals(action.Get(PdfName.S))) continue;
 
                     var uri = action.Get(PdfName.URI)?.ToString() ?? string.Empty;
-                    Assert.False(uri.StartsWith('#'),
+                    Assert.DoesNotStartWith("#", uri,
                         $"Internal link annotation should not remain as a URI action starting with '#', but found: {uri}");
                 }
             }
@@ -174,7 +173,7 @@ public class PdfGeneratorTemplateLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_OutlineEntriesHaveExplicitDestinations()
     {
         var (markdownPath, outputPdfPath, firstTpl, contTpl) = CreateTempPaths("tpl_outlines");
@@ -189,18 +188,18 @@ public class PdfGeneratorTemplateLinksTests
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var root = pdfDoc.GetOutlines(false);
-            Assert.NotNull(root);
+            Assert.IsNotNull(root);
 
             var allOutlines = CollectAllOutlines(root);
-            Assert.True(allOutlines.Count > 0, "Expected outline entries in PDF");
+            Assert.IsNotEmpty(allOutlines, "Expected outline entries in PDF");
 
             foreach (var outline in allOutlines)
             {
                 var dest = outline.GetDestination();
-                Assert.NotNull(dest);
+                Assert.IsNotNull(dest);
                 // Explicit destinations reference pages directly; string destinations leave
                 // all entries on page 0 when the names tree is not correctly set up.
-                Assert.IsType<PdfExplicitDestination>(dest);
+                Assert.IsExactInstanceOfType<PdfExplicitDestination>(dest);
             }
         }
         finally
@@ -209,7 +208,7 @@ public class PdfGeneratorTemplateLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_CrossPageTocLinks_AllGoToAnnotationsPreserved()
     {
         // Regression test: when pages were copied one-by-one, iText silently dropped
@@ -259,11 +258,11 @@ public class PdfGeneratorTemplateLinksTests
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var totalPages = pdfDoc.GetNumberOfPages();
-            Assert.True(totalPages >= 3,
+            Assert.IsGreaterThanOrEqualTo(3, totalPages,
                 $"PDF should have at least 3 pages to test cross-page links, but has {totalPages}");
 
             // Collect all GoTo annotation destination names
-            var goToDestNames = new List<string>();
+            List<string> goToDestNames = [];
             for (var i = 1; i <= totalPages; i++)
             {
                 foreach (var annotation in pdfDoc.GetPage(i).GetAnnotations())
@@ -288,14 +287,14 @@ public class PdfGeneratorTemplateLinksTests
             foreach (var destName in goToDestNames)
             {
                 var found = names.Any(n => n.Key.GetValue() == destName);
-                Assert.True(found, $"Named destination '{destName}' should exist in the name tree");
+                Assert.IsTrue(found, $"Named destination '{destName}' should exist in the name tree");
                 var matchingValue = names.First(n => n.Key.GetValue() == destName).Value;
-                Assert.IsType<PdfArray>(matchingValue);
+                Assert.IsExactInstanceOfType<PdfArray>(matchingValue);
                 var destArray = (PdfArray)matchingValue;
                 var pageObj = destArray.Get(0);
-                Assert.IsType<PdfDictionary>(pageObj);
+                Assert.IsExactInstanceOfType<PdfDictionary>(pageObj);
                 var pageNum = pdfDoc.GetPageNumber((PdfDictionary)pageObj);
-                Assert.True(pageNum >= 1 && pageNum <= totalPages,
+                Assert.IsTrue(pageNum >= 1 && pageNum <= totalPages,
                     $"GoTo dest '{destName}' should resolve to a valid page (1–{totalPages}), but got {pageNum}");
             }
         }
@@ -309,7 +308,7 @@ public class PdfGeneratorTemplateLinksTests
 
     private static List<PdfOutline> CollectAllOutlines(PdfOutline root)
     {
-        var result = new List<PdfOutline>();
+        List<PdfOutline> result = [];
         foreach (var child in root.GetAllChildren())
         {
             result.Add(child);
@@ -356,14 +355,9 @@ public class PdfGeneratorTemplateLinksTests
             ContinuationPageTemplate = "dummy.pdf"
         });
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
-        var markdownProcessor = new MarkdownProcessor(
-            new TimelineRenderer(),
-            new SignatureBlockRenderer(),
-            mermaidRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new MarkdownProcessor(mermaidRenderer);
 
-        return new PdfGenerator(options, markdownProcessor, loggerFactory.CreateLogger<PdfGenerator>());
+        return new PdfGenerator(options, markdownProcessor, Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance);
     }
 }

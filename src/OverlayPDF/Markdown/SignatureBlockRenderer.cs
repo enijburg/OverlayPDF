@@ -5,12 +5,12 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Processes signature blocks from markdown and generates HTML tables with fillable form fields.
 /// </summary>
-public class SignatureBlockRenderer
+public static class SignatureBlockRenderer
 {
     /// <summary>
     /// Processes a signature block and generates HTML with form fields.
     /// </summary>
-    public string ProcessSignatureBlock(string signaturesText)
+    public static string ProcessSignatureBlock(string signaturesText)
     {
         if (string.IsNullOrWhiteSpace(signaturesText)) return string.Empty;
 
@@ -107,7 +107,7 @@ public class SignatureBlockRenderer
         var signatoryColumns = headerCells.Skip(1).ToList();
 
         // Parse data rows
-        var dataRows = new List<List<string>>();
+        List<List<string>> dataRows = [];
         for (int i = separatorIndex + 1; i < tableLines.Count; i++)
         {
             if (tableLines[i].Contains('|'))

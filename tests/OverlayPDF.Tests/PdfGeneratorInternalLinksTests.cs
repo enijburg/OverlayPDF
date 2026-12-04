@@ -1,10 +1,8 @@
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Annot;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
-using Xunit;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests;
@@ -14,7 +12,8 @@ namespace OverlayPDF.Tests;
 /// Verifies that PDF named destinations are created for heading anchors and that
 /// internal link annotations resolve to GoTo actions rather than raw URI actions.
 /// </summary>
-public class PdfGeneratorInternalLinksTests
+[TestClass]
+public sealed class PdfGeneratorInternalLinksTests
 {
     // Simple markdown with a two-entry table of contents pointing to two sections.
     // Markdig AutoIdentifiers (GitHub mode) will generate id="introduction" and id="conclusion".
@@ -35,7 +34,7 @@ public class PdfGeneratorInternalLinksTests
         This is the conclusion.
         """;
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithInternalLinks_NamedDestinationsExist()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("dests");
@@ -45,7 +44,7 @@ public class PdfGeneratorInternalLinksTests
         {
             CreatePdfGenerator().GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var names = pdfDoc.GetCatalog().GetNameTree(PdfName.Dests).GetNames();
@@ -60,7 +59,7 @@ public class PdfGeneratorInternalLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithInternalLinks_NoHashUriAnnotationsRemain()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("uri");
@@ -70,7 +69,7 @@ public class PdfGeneratorInternalLinksTests
         {
             CreatePdfGenerator().GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             for (var i = 1; i <= pdfDoc.GetNumberOfPages(); i++)
@@ -88,7 +87,7 @@ public class PdfGeneratorInternalLinksTests
                         continue;
 
                     var uri = action.Get(PdfName.URI)?.ToString() ?? string.Empty;
-                    Assert.False(uri.StartsWith('#'),
+                    Assert.DoesNotStartWith("#", uri,
                         $"Internal link annotation should not remain as a URI action starting with '#', but found: {uri}");
                 }
             }
@@ -99,7 +98,7 @@ public class PdfGeneratorInternalLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithInternalLinks_GoToAnnotationsExist()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("goto");
@@ -109,7 +108,7 @@ public class PdfGeneratorInternalLinksTests
         {
             CreatePdfGenerator().GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var goToCount = 0;
@@ -126,7 +125,7 @@ public class PdfGeneratorInternalLinksTests
                 }
             }
 
-            Assert.True(goToCount >= 2,
+            Assert.IsGreaterThanOrEqualTo(2, goToCount,
                 $"Expected at least 2 GoTo link annotations for the two ToC entries, but found {goToCount}");
         }
         finally
@@ -135,7 +134,7 @@ public class PdfGeneratorInternalLinksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void ExtractHeadings_NumberedHeadings_ReturnsGitHubCompatibleIds()
     {
         // GitHub-style AutoIdentifiers keep leading numbers in heading IDs.
@@ -153,15 +152,15 @@ public class PdfGeneratorInternalLinksTests
 
         var headings = PdfGenerator.ExtractHeadings(markdown);
 
-        Assert.Equal(3, headings.Count);
-        Assert.Equal("1-overview", headings[0].Id);
-        Assert.Equal("2-architecture", headings[1].Id);
+        Assert.HasCount(3, headings);
+        Assert.AreEqual("1-overview", headings[0].Id);
+        Assert.AreEqual("2-architecture", headings[1].Id);
         // The & is removed by GitHub AutoIdentifiers, leaving two adjacent hyphens from the
         // surrounding spaces → "3-storage-layout--permissions".
-        Assert.Equal("3-storage-layout--permissions", headings[2].Id);
+        Assert.AreEqual("3-storage-layout--permissions", headings[2].Id);
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_NumberedHeadings_NamedDestinationsUseGitHubIds()
     {
         // Verify that the named destinations in the generated PDF use GitHub-compatible
@@ -233,14 +232,9 @@ public class PdfGeneratorInternalLinksTests
             ContinuationPageTemplate = "dummy.pdf"
         });
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
-        var markdownProcessor = new MarkdownProcessor(
-            new TimelineRenderer(),
-            new SignatureBlockRenderer(),
-            mermaidRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new MarkdownProcessor(mermaidRenderer);
 
-        return new PdfGenerator(options, markdownProcessor, loggerFactory.CreateLogger<PdfGenerator>());
+        return new PdfGenerator(options, markdownProcessor, Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance);
     }
 }

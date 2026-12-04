@@ -1,8 +1,8 @@
-﻿# OverlayPDF
+# OverlayPDF
 
-> A .NET 10 command-line tool for overlaying text PDFs with branded templates — and for converting Markdown to professionally styled PDFs with timelines, signature blocks, and flowcharts.
+> A .NET 11 command-line tool for overlaying text PDFs with branded templates — and for converting Markdown to professionally styled PDFs with timelines, signature blocks, and flowcharts.
 
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![iText](https://img.shields.io/badge/iText-9.4-0077C8)](https://itextpdf.com/)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
@@ -60,7 +60,7 @@ It also converts Markdown files directly to PDF, complete with template overlays
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
 
 ### Installation
 
@@ -70,7 +70,7 @@ git clone https://github.com/enijburg/OverlayPDF.git
 cd OverlayPDF
 
 # Build and publish
-dotnet publish -c Release
+dotnet publish src/OverlayPDF/OverlayPDF.csproj -c Release
 ```
 
 ### Usage
@@ -89,7 +89,9 @@ OverlayPDF.exe --template template_1 "path/to/document.md"
 OverlayPDF.exe --no-template "path/to/document.md"
 ```
 
-The output file is created in the same directory as the input with the suffix `_overlay` (e.g., `document_overlay.pdf`).
+The output file is created beside the input with suffix `_<template-name>.pdf` or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input. `--no-template` is only valid for Markdown. Use `--help` for usage. Existing output is replaced only after a complete PDF has been generated and reopened successfully.
+
+Exit codes: `0` success, `1` unexpected failure, `2` invalid arguments, `3` invalid configuration, `4` missing input, `5` rendering/processing failure, `6` output publication failure, `130` cancellation.
 
 > **Tip:** Create a desktop shortcut to `OverlayPDF.exe` and drag-and-drop PDF or Markdown files onto it for quick processing.
 
@@ -97,7 +99,7 @@ The output file is created in the same directory as the input with the suffix `_
 
 ## Configuration
 
-Edit `appsettings.json` in the publish directory to define one or more named template configurations:
+Edit `appsettings.json` beside the executable to define named template configurations. Set top-level `DefaultTemplate` to select the default. If omitted, the first configured stationery template is selected, excluding the reserved `no_template` section.
 
 ```json
 {
@@ -134,6 +136,9 @@ Edit `appsettings.json` in the publish directory to define one or more named tem
 | `RightMarginPoints` | Right margin for Markdown content (in points) | `60` |
 | `AddPageNumbers` | Show page numbers on continuation pages | `false` |
 | `PageNumberAlignment` | Horizontal position: `Left`, `Center`, or `Right` | `Center` |
+| `ExistingPdfTemplateFit` | `RequireMatchingPageGeometry` or explicit `ScaleTemplateToFit` | `RequireMatchingPageGeometry` |
+
+Existing PDFs are stamped in place in the staged output rather than flattened into page-sized form objects. Their content, page geometry, annotations, bookmarks and form structures are retained. Top and bottom content margins apply to Markdown only; existing PDF content is never translated or clipped. Use compatible single-page stationery (matching page rotation); opt into proportional stationery scaling if dimensions differ. Signed/certified and encrypted source PDFs are rejected. Adding stationery does not guarantee continued PDF/A or PDF/UA conformance, and enabling page numbers adds new numbers without removing numbering already present in the input.
 
 ---
 
@@ -287,15 +292,11 @@ flowchart LR
 
 ### Unicode and Special Characters
 
-The application automatically converts problematic Unicode characters for maximum PDF compatibility:
+Unicode characters are retained in the Markdown source, including supplementary-plane characters, mathematical symbols, arrows, currencies, code examples and URLs. Glyph rendering depends on available fonts; configure `FontsDirectory` with suitable Unicode fonts when the standard PDF fonts do not contain the required glyphs. No global replacement with ASCII or UTF-16 surrogate entities is performed.
 
-| Category | Handling |
-|---|---|
-| Arrows (→, ←, ↔) | Converted to ASCII equivalents |
-| Mathematical symbols (≠, ≤, ≥) | Converted to HTML entities |
-| Currency symbols (€, £, ¥) | Preserved via HTML entities |
-| Smart quotes (" " ' ') | Converted to HTML entities |
-| Accented characters (é, ñ, ü) | Preserved as-is |
+### External resources
+
+Embedded images and CSS may read regular local files within the input Markdown document directory and its subdirectories. Network URLs, UNC paths, directory escapes and symbolic links/reparse points in that root are rejected. Each retrieved file is limited to 16 MiB and cumulative retrieved files to 64 MiB per render. Policy violations prevent output publication. Ordinary hyperlinks are not fetched. Inline data URLs are handled separately by pdfHTML and are not covered by these external-file limits. This is a resource-access guard, not a sandbox for hostile files or concurrently modified directories.
 
 ### Styling
 
@@ -315,23 +316,10 @@ Default styling applied to Markdown-generated PDFs:
 
 ## Known Issues
 
-### AcroForm Fields Not Preserved During PDF Merge
-
-When overlaying a PDF that contains AcroForm fields (fillable form fields) with template PDFs, the form fields are **not copied** to the final merged PDF. Only the visual appearance of the content is preserved.
-
-**Impact:** Interactive form fields (text fields, checkboxes, signature fields, etc.) are flattened in the output — values are rendered as static text.
-
-> **Note:** This does **not** affect signature blocks generated from Markdown using the `signatures` code block feature. Those fields use a different rendering path (HTML → PDF with AcroForm generation) and are preserved correctly.
-
-**Workarounds:**
-- For external PDFs with form fields, apply the fields after the merge operation.
-- For signature blocks, use the Markdown `signatures` feature, which generates AcroForm fields that survive the overlay process.
-
-<details>
-<summary>Technical details</summary>
-
-The overlay process uses `PdfFormXObject` and `CopyAsFormXObject()` to apply margins to the content PDF before merging with templates. This flattens the page content into an XObject, which does not preserve AcroForm fields. While `CopyPagesTo()` would preserve form fields, it does not support the margin adjustments required for proper template alignment. For Markdown-generated PDFs, this is solved by adding margins directly to the HTML before PDF conversion, bypassing `CopyAsFormXObject()` entirely.
-</details>
+- Unicode glyph coverage depends on the configured fonts, including supplementary characters.
+- Signed/certified or encrypted source PDFs are deliberately rejected. Existing PDF/A and PDF/UA conformance is not guaranteed after stamping.
+- Stationery and source page rotations must match; mixed sizes require the explicit scaling policy. Markdown uses unrotated first and continuation templates with matching dimensions.
+- External resource filtering is enforced at the pdfHTML resource-retrieval boundary. It is not a general execution sandbox.
 
 ---
 
@@ -348,3 +336,42 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 ## Author
 
 **Ewart Nijburg** — [Troolean](https://troolean.com)
+
+## Development and validation
+
+The repository uses .NET SDK 11.0.100, C# 15, SDK analyzers, central NuGet package management, MSTest 4 and Microsoft.Testing.Platform.
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1
+pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
+```
+
+See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
+
+### Linux and WSL validation
+
+On Windows with WSL, install Git, PowerShell 7 and the .NET SDK specified in `global.json` inside the Linux distribution. Run the combined validation from a clean working tree:
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl
+# Or execute only the Linux validation:
+pwsh ./scripts/Invoke-WslTests.ps1 -Distribution Ubuntu-24.04
+# For a nonstandard WSL mount:
+pwsh ./scripts/Invoke-WslTests.ps1 -Distribution Ubuntu-24.04 -RepositoryPath /mnt/g/OverlayPDF
+```
+
+The wrapper validates the exact Windows Git revision in a temporary native Linux filesystem checkout created from a local Git bundle. No GitHub authentication or remote clone is needed; NuGet restore still needs the configured package sources. Windows and Linux never share build intermediates. Linux runs the same mandatory coverage and security gates, including publication. The wrapper rejects a dirty working tree and does not change Windows source files. Linux reports are copied to `artifacts/wsl-validation`; the temporary checkout and bundle are removed after the run. Published files copied back to Windows are validation artifacts, not Linux deployment packages.
+
+For a native Linux checkout, use `pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish` directly. Linux coverage and portability require local verification; they are not inferred from Windows results.
+
+### Coverage and performance
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
+# Optionally require stricter coverage than the mandatory floors:
+pwsh ./scripts/Invoke-Validation.ps1 -MinimumLineCoverage 96 -MinimumBranchCoverage 91
+pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
+```
+
+Coverage is limited to the production assembly and excludes only SDK-generated regex implementation source files; authored code remains in scope. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The validated Windows Release baseline on 2026-12-04 is 173 passing tests, 95.67% line coverage and 90.59% branch coverage. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.

@@ -1,54 +1,55 @@
+using iText.Forms;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
-using iText.Forms;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
-using Xunit;
 using Path = System.IO.Path;
-using Microsoft.Extensions.Logging;
 
 namespace OverlayPDF.Tests;
 
 /// <summary>
 /// Tests for PdfGenerator's signature block generation functionality.
 /// </summary>
-public class PdfGeneratorSignatureTests
+[TestClass]
+public sealed class PdfGeneratorSignatureTests
 {
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithSignatureBlock_CreatesAcroFormFields()
     {
         // Arrange
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_signatures_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_signatures_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Test Document
+        var markdownContent = """
+                              # Test Document
 
-## Introduction
-This document contains signature blocks.
+                              ## Introduction
+                              This document contains signature blocks.
 
-```signatures
-## Approval Signatures
+                              ```signatures
+                              ## Approval Signatures
 
-| Field | Project Manager | Director |
-|-------|----------------|----------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-| **Date** | ... | ... |
+                              | Field | Project Manager | Director |
+                              |-------|----------------|----------|
+                              | **Name** | ... | ... |
+                              | **Signature** | ... | ... |
+                              | **Date** | ... | ... |
 
----
+                              ---
 
-## Client Signatures
+                              ## Client Signatures
 
-| Field | Client Representative | Witness |
-|-------|----------------------|---------|
-| **Name** | John Smith | ... |
-| **Signature** | ... | ... |
-| **Date** | [Date] | ... |
-```
+                              | Field | Client Representative | Witness |
+                              |-------|----------------------|---------|
+                              | **Name** | John Smith | ... |
+                              | **Signature** | ... | ... |
+                              | **Date** | [Date] | ... |
+                              ```
 
-## Conclusion
-Document ends here.
-";
+                              ## Conclusion
+                              Document ends here.
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -60,30 +61,30 @@ Document ends here.
             pdfGenerator.GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
             // Assert
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
 
-            Assert.NotNull(acroForm);
+            Assert.IsNotNull(acroForm);
 
             var fields = acroForm.GetAllFormFields();
-            Assert.NotEmpty(fields);
+            Assert.IsNotEmpty(fields);
 
             // Verify expected signature fields exist
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Date"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Date"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Name"));
-            Assert.True(fields.ContainsKey("ClientSignatures_ClientRepresentative_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Date"));
+            Assert.Contains("ApprovalSignatures_ProjectManager_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Date", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Date", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Name", fields.Keys);
+            Assert.Contains("ClientSignatures_ClientRepresentative_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Date", fields.Keys);
 
             // Verify field count (10 editable fields)
-            Assert.Equal(10, fields.Count);
+            Assert.HasCount(10, fields);
         }
         finally
         {
@@ -99,35 +100,37 @@ Document ends here.
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithMultipleSignatureBlocks_CreatesAllFields()
     {
         // Arrange
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_multiple_sigs_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_multiple_sigs_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Multi-Signature Document
+        var markdownContent = """
+                              # Multi-Signature Document
 
-```signatures
-## Internal Approval
+                              ```signatures
+                              ## Internal Approval
 
-| Field | Manager | Executive |
-|-------|---------|-----------|
-| **Name** | ... | ... |
-| **Date** | ... | ... |
-```
+                              | Field | Manager | Executive |
+                              |-------|---------|-----------|
+                              | **Name** | ... | ... |
+                              | **Date** | ... | ... |
+                              ```
 
-Some content between signature blocks.
+                              Some content between signature blocks.
 
-```signatures
-## External Approval
+                              ```signatures
+                              ## External Approval
 
-| Field | Partner | Auditor |
-|-------|---------|---------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-```
-";
+                              | Field | Partner | Auditor |
+                              |-------|---------|---------|
+                              | **Name** | ... | ... |
+                              | **Signature** | ... | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -139,30 +142,30 @@ Some content between signature blocks.
             pdfGenerator.GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
             // Assert
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
 
-            Assert.NotNull(acroForm);
+            Assert.IsNotNull(acroForm);
 
             var fields = acroForm.GetAllFormFields();
-            Assert.NotEmpty(fields);
+            Assert.IsNotEmpty(fields);
 
             // First block fields
-            Assert.True(fields.ContainsKey("InternalApproval_Manager_Name"));
-            Assert.True(fields.ContainsKey("InternalApproval_Executive_Name"));
-            Assert.True(fields.ContainsKey("InternalApproval_Manager_Date"));
-            Assert.True(fields.ContainsKey("InternalApproval_Executive_Date"));
+            Assert.Contains("InternalApproval_Manager_Name", fields.Keys);
+            Assert.Contains("InternalApproval_Executive_Name", fields.Keys);
+            Assert.Contains("InternalApproval_Manager_Date", fields.Keys);
+            Assert.Contains("InternalApproval_Executive_Date", fields.Keys);
 
             // Second block fields
-            Assert.True(fields.ContainsKey("ExternalApproval_Partner_Name"));
-            Assert.True(fields.ContainsKey("ExternalApproval_Auditor_Name"));
-            Assert.True(fields.ContainsKey("ExternalApproval_Partner_Signature"));
-            Assert.True(fields.ContainsKey("ExternalApproval_Auditor_Signature"));
+            Assert.Contains("ExternalApproval_Partner_Name", fields.Keys);
+            Assert.Contains("ExternalApproval_Auditor_Name", fields.Keys);
+            Assert.Contains("ExternalApproval_Partner_Signature", fields.Keys);
+            Assert.Contains("ExternalApproval_Auditor_Signature", fields.Keys);
 
             // Total: 8 fields (4 from each block)
-            Assert.Equal(8, fields.Count);
+            Assert.HasCount(8, fields);
         }
         finally
         {
@@ -178,7 +181,7 @@ Some content between signature blocks.
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_SignatureFieldsCanBeFilled()
     {
         // Arrange
@@ -186,19 +189,21 @@ Some content between signature blocks.
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_fill_sigs_output_{Guid.NewGuid()}.pdf");
         var filledPdfPath = Path.Combine(Path.GetTempPath(), $"test_fill_sigs_filled_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Fillable Signature Document
+        var markdownContent = """
+                              # Fillable Signature Document
 
-```signatures
-## Approvals
+                              ```signatures
+                              ## Approvals
 
-| Field | Approver |
-|-------|----------|
-| **Name** | ... |
-| **Title** | ... |
-| **Signature** | ... |
-| **Date** | ... |
-```
-";
+                              | Field | Approver |
+                              |-------|----------|
+                              | **Name** | ... |
+                              | **Title** | ... |
+                              | **Signature** | ... |
+                              | **Date** | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -213,7 +218,7 @@ Some content between signature blocks.
             using (var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath), new PdfWriter(filledPdfPath)))
             {
                 var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
-                Assert.NotNull(acroForm);
+                Assert.IsNotNull(acroForm);
 
                 acroForm.GetField("Approvals_Approver_Name")?.SetValue("Jane Doe");
                 acroForm.GetField("Approvals_Approver_Title")?.SetValue("Senior Manager");
@@ -225,13 +230,13 @@ Some content between signature blocks.
             using (var pdfDoc = new PdfDocument(new PdfReader(filledPdfPath)))
             {
                 var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
-                Assert.NotNull(acroForm);
+                Assert.IsNotNull(acroForm);
 
                 var fields = acroForm.GetAllFormFields();
-                Assert.Equal("Jane Doe", fields["Approvals_Approver_Name"].GetValueAsString());
-                Assert.Equal("Senior Manager", fields["Approvals_Approver_Title"].GetValueAsString());
-                Assert.Equal("J. Doe", fields["Approvals_Approver_Signature"].GetValueAsString());
-                Assert.Equal("2025-01-20", fields["Approvals_Approver_Date"].GetValueAsString());
+                Assert.AreEqual("Jane Doe", fields["Approvals_Approver_Name"].GetValueAsString());
+                Assert.AreEqual("Senior Manager", fields["Approvals_Approver_Title"].GetValueAsString());
+                Assert.AreEqual("J. Doe", fields["Approvals_Approver_Signature"].GetValueAsString());
+                Assert.AreEqual("2025-01-20", fields["Approvals_Approver_Date"].GetValueAsString());
             }
         }
         finally
@@ -252,25 +257,27 @@ Some content between signature blocks.
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithPrefilledValues_MixesFieldsAndStaticText()
     {
         // Arrange
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_prefilled_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_prefilled_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Mixed Signature Document
+        var markdownContent = """
+                              # Mixed Signature Document
 
-```signatures
-## Review
+                              ```signatures
+                              ## Review
 
-| Field | Reviewer | Manager |
-|-------|----------|---------|
-| **Name** | Alice Smith | ... |
-| **Status** | Approved | ... |
-| **Date** | 2025-01-15 | ... |
-```
-";
+                              | Field | Reviewer | Manager |
+                              |-------|----------|---------|
+                              | **Name** | Alice Smith | ... |
+                              | **Status** | Approved | ... |
+                              | **Date** | 2025-01-15 | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -282,21 +289,21 @@ Some content between signature blocks.
             pdfGenerator.GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
             // Assert
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
 
-            Assert.NotNull(acroForm);
+            Assert.IsNotNull(acroForm);
 
             var fields = acroForm.GetAllFormFields();
 
             // Only 3 fields should be editable (Manager columns)
             // The Reviewer column has pre-filled values, so no form fields
-            Assert.Equal(3, fields.Count);
-            Assert.True(fields.ContainsKey("Review_Manager_Name"));
-            Assert.True(fields.ContainsKey("Review_Manager_Status"));
-            Assert.True(fields.ContainsKey("Review_Manager_Date"));
+            Assert.HasCount(3, fields);
+            Assert.Contains("Review_Manager_Name", fields.Keys);
+            Assert.Contains("Review_Manager_Status", fields.Keys);
+            Assert.Contains("Review_Manager_Date", fields.Keys);
         }
         finally
         {
@@ -312,21 +319,23 @@ Some content between signature blocks.
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithoutSignatureBlocks_NoAcroFormFields()
     {
         // Arrange
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_no_sigs_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_no_sigs_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Regular Document
+        var markdownContent = """
+                              # Regular Document
 
-## Section 1
-This is a regular markdown document without any signature blocks.
+                              ## Section 1
+                              This is a regular markdown document without any signature blocks.
 
-## Section 2
-Just normal content here.
-";
+                              ## Section 2
+                              Just normal content here.
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -338,7 +347,7 @@ Just normal content here.
             pdfGenerator.GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
             // Assert
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
@@ -347,7 +356,7 @@ Just normal content here.
             if (acroForm != null)
             {
                 var fields = acroForm.GetAllFormFields();
-                Assert.Empty(fields);
+                Assert.IsEmpty(fields);
             }
         }
         finally
@@ -375,15 +384,10 @@ Just normal content here.
             ContinuationPageTemplate = "dummy.pdf"
         });
 
-        var timelineRenderer = new Markdown.TimelineRenderer();
-        var signatureBlockRenderer = new SignatureBlockRenderer();
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new Markdown.MarkdownProcessor(mermaidRenderer);
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
-        var markdownProcessor = new Markdown.MarkdownProcessor(timelineRenderer, signatureBlockRenderer, mermaidRenderer);
-
-        var logger = loggerFactory.CreateLogger<PdfGenerator>();
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance;
 
         return new PdfGenerator(options, markdownProcessor, logger);
     }

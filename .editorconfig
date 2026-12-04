@@ -1,0 +1,109 @@
+root = true
+
+[*]
+end_of_line = lf
+indent_style = space
+indent_size = 4
+
+[*.{xml,csproj,props,targets,slnx,json,yml,yaml}]
+indent_size = 2
+
+[*.cs]
+# Keep System namespaces before application namespaces and avoid introducing separate import groups.
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+csharp_style_namespace_declarations = file_scoped:suggestion
+dotnet_diagnostic.IDE0161.severity = suggestion
+# Physical source ownership is additionally enforced by syntax-tree tests.
+dotnet_diagnostic.IDE0130.severity = error
+
+# Prefer concise null-aware expressions and assignments; apply reviewed style fixes.
+dotnet_style_coalesce_expression = true
+dotnet_style_null_propagation = true
+dotnet_style_prefer_compound_assignment = true
+dotnet_diagnostic.IDE0029.severity = suggestion
+dotnet_diagnostic.IDE0030.severity = suggestion
+dotnet_diagnostic.IDE0031.severity = suggestion
+dotnet_diagnostic.IDE0074.severity = suggestion
+dotnet_diagnostic.IDE0270.severity = suggestion
+
+# Pattern matching and explicit null-state handling.
+csharp_style_throw_expression = true
+csharp_style_inlined_variable_declaration = true
+csharp_style_pattern_matching_over_as_with_null_check = true
+csharp_style_pattern_matching_over_is_with_cast_check = true
+csharp_style_prefer_pattern_matching = true
+csharp_style_prefer_not_pattern = true
+csharp_style_conditional_delegate_call = true
+dotnet_diagnostic.IDE0016.severity = suggestion
+dotnet_diagnostic.IDE0018.severity = suggestion
+dotnet_diagnostic.IDE0019.severity = suggestion
+dotnet_diagnostic.IDE0020.severity = suggestion
+dotnet_diagnostic.IDE0038.severity = suggestion
+dotnet_diagnostic.IDE0078.severity = suggestion
+dotnet_diagnostic.IDE0083.severity = suggestion
+dotnet_diagnostic.IDE0170.severity = suggestion
+dotnet_diagnostic.IDE0260.severity = suggestion
+dotnet_diagnostic.IDE1005.severity = suggestion
+dotnet_diagnostic.IDE0080.severity = suggestion
+dotnet_diagnostic.IDE0370.severity = suggestion
+
+# Concise expressions and construction.
+csharp_style_prefer_switch_expression = true
+csharp_style_implicit_object_creation_when_type_is_apparent = true
+csharp_style_deconstructed_variable_declaration = true
+csharp_style_prefer_index_operator = true
+csharp_style_prefer_range_operator = true
+dotnet_style_prefer_simplified_boolean_expressions = true
+dotnet_style_prefer_simplified_interpolation = true
+dotnet_style_object_initializer = true
+csharp_style_prefer_primary_constructors = true
+csharp_style_prefer_simple_property_accessors = true
+dotnet_diagnostic.IDE0017.severity = suggestion
+dotnet_diagnostic.IDE0034.severity = suggestion
+dotnet_diagnostic.IDE0042.severity = suggestion
+dotnet_diagnostic.IDE0054.severity = suggestion
+dotnet_diagnostic.IDE0056.severity = suggestion
+dotnet_diagnostic.IDE0057.severity = suggestion
+dotnet_diagnostic.IDE0066.severity = suggestion
+dotnet_diagnostic.IDE0071.severity = suggestion
+dotnet_diagnostic.IDE0075.severity = suggestion
+dotnet_diagnostic.IDE0090.severity = error
+dotnet_diagnostic.IDE0290.severity = suggestion
+dotnet_diagnostic.IDE0360.severity = suggestion
+
+# Enforce collection expressions when concrete collection types match exactly.
+dotnet_style_prefer_collection_expression = when_types_exactly_match
+dotnet_diagnostic.IDE0300.severity = error
+dotnet_diagnostic.IDE0301.severity = error
+dotnet_diagnostic.IDE0302.severity = error
+dotnet_diagnostic.IDE0303.severity = error
+dotnet_diagnostic.IDE0304.severity = error
+dotnet_diagnostic.IDE0305.severity = error
+dotnet_diagnostic.IDE0306.severity = error
+
+# Prefer constant-time collection properties where they are available.
+dotnet_diagnostic.CA1860.severity = error
+
+# Reject unnecessary using directives.
+dotnet_diagnostic.IDE0005.severity = error
+
+[tests/**/*.cs]
+# MSTest 4.x: use the unified Assert API and explicit exception semantics.
+dotnet_diagnostic.MSTEST0006.severity = error
+dotnet_diagnostic.MSTEST0039.severity = error
+dotnet_diagnostic.MSTEST0046.severity = error
+dotnet_diagnostic.MSTEST0068.severity = error
+
+# Require the most specific assertion for the behavior under test.
+dotnet_diagnostic.MSTEST0037.severity = error
+# Other semantic migrations remain advisory pending review.
+dotnet_diagnostic.MSTEST0065.severity = suggestion
+
+
+[{src,tests}/**/*.cs]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+csharp_style_namespace_declarations = file_scoped:error
+dotnet_diagnostic.IDE0161.severity = error

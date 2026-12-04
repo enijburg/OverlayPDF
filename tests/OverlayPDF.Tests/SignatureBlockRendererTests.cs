@@ -1,17 +1,17 @@
+using iText.Forms;
 using iText.Html2pdf;
 using iText.Kernel.Pdf;
-using iText.Forms;
 using OverlayPDF.Markdown;
-using Xunit;
 
 namespace OverlayPDF.Tests;
 
 /// <summary>
 /// Tests for converting HTML with signature blocks to PDF with AcroForm fields.
 /// </summary>
-public class SignatureBlockRendererTests
+[TestClass]
+public sealed class SignatureBlockRendererTests
 {
-    [Fact]
+    [TestMethod]
     public void ConvertSignatureBlockHtmlToPdf_WithAcroForm_Success()
     {
         // Arrange
@@ -24,31 +24,31 @@ public class SignatureBlockRendererTests
             ConvertHtmlToPdfWithAcroForm(html, outputPath);
 
             // Assert
-            Assert.True(File.Exists(outputPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPath), "PDF file should be created");
 
             // Verify the PDF contains AcroForm fields
             using var pdfDoc = new PdfDocument(new PdfReader(outputPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
 
-            Assert.NotNull(acroForm);
+            Assert.IsNotNull(acroForm);
 
             var fields = acroForm.GetAllFormFields();
-            Assert.NotEmpty(fields);
+            Assert.IsNotEmpty(fields);
 
             // Verify expected fields exist
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Date"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Date"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Name"));
-            Assert.True(fields.ContainsKey("ClientSignatures_ClientRepresentative_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Date"));
+            Assert.Contains("ApprovalSignatures_ProjectManager_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Date", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Date", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Name", fields.Keys);
+            Assert.Contains("ClientSignatures_ClientRepresentative_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Date", fields.Keys);
 
             // Verify field count matches expected (10 fields total)
-            Assert.Equal(10, fields.Count);
+            Assert.HasCount(10, fields);
         }
         finally
         {
@@ -60,7 +60,7 @@ public class SignatureBlockRendererTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void ConvertSignatureBlockHtmlToPdf_CanFillFields()
     {
         // Arrange
@@ -77,7 +77,7 @@ public class SignatureBlockRendererTests
             using (var pdfDoc = new PdfDocument(new PdfReader(outputPath), new PdfWriter(filledOutputPath)))
             {
                 var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
-                Assert.NotNull(acroForm);
+                Assert.IsNotNull(acroForm);
 
                 // Fill in some test data
                 acroForm.GetField("ApprovalSignatures_ProjectManager_Name")?.SetValue("Alice Johnson");
@@ -92,15 +92,15 @@ public class SignatureBlockRendererTests
             using (var pdfDoc = new PdfDocument(new PdfReader(filledOutputPath)))
             {
                 var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
-                Assert.NotNull(acroForm);
+                Assert.IsNotNull(acroForm);
 
                 var fields = acroForm.GetAllFormFields();
-                Assert.Equal("Alice Johnson", fields["ApprovalSignatures_ProjectManager_Name"].GetValueAsString());
-                Assert.Equal("A. Johnson", fields["ApprovalSignatures_ProjectManager_Signature"].GetValueAsString());
-                Assert.Equal("2025-01-20", fields["ApprovalSignatures_ProjectManager_Date"].GetValueAsString());
-                Assert.Equal("Bob Williams", fields["ApprovalSignatures_Director_Name"].GetValueAsString());
-                Assert.Equal("B. Williams", fields["ApprovalSignatures_Director_Signature"].GetValueAsString());
-                Assert.Equal("2025-01-20", fields["ApprovalSignatures_Director_Date"].GetValueAsString());
+                Assert.AreEqual("Alice Johnson", fields["ApprovalSignatures_ProjectManager_Name"].GetValueAsString());
+                Assert.AreEqual("A. Johnson", fields["ApprovalSignatures_ProjectManager_Signature"].GetValueAsString());
+                Assert.AreEqual("2025-01-20", fields["ApprovalSignatures_ProjectManager_Date"].GetValueAsString());
+                Assert.AreEqual("Bob Williams", fields["ApprovalSignatures_Director_Name"].GetValueAsString());
+                Assert.AreEqual("B. Williams", fields["ApprovalSignatures_Director_Signature"].GetValueAsString());
+                Assert.AreEqual("2025-01-20", fields["ApprovalSignatures_Director_Date"].GetValueAsString());
             }
         }
         finally
@@ -136,57 +136,59 @@ public class SignatureBlockRendererTests
     /// </summary>
     private static string GetTestSignatureBlockHtml()
     {
-        var markdown = @"
-## Approval Signatures
+        var markdown = """
 
-| Field | Project Manager | Director |
-|-------|----------------|----------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-| **Date** | ... | ... |
+                       ## Approval Signatures
 
----
+                       | Field | Project Manager | Director |
+                       |-------|----------------|----------|
+                       | **Name** | ... | ... |
+                       | **Signature** | ... | ... |
+                       | **Date** | ... | ... |
 
-## Client Signatures
+                       ---
 
-| Field | Client Representative | Witness |
-|-------|----------------------|---------|
-| **Name** | John Smith | ... |
-| **Signature** | ... | ... |
-| **Date** | 2025-01-15 | ... |
-";
+                       ## Client Signatures
 
-        var renderer = new SignatureBlockRenderer();
-        return renderer.ProcessSignatureBlock(markdown);
+                       | Field | Client Representative | Witness |
+                       |-------|----------------------|---------|
+                       | **Name** | John Smith | ... |
+                       | **Signature** | ... | ... |
+                       | **Date** | 2025-01-15 | ... |
+
+                       """;
+
+        return SignatureBlockRenderer.ProcessSignatureBlock(markdown);
     }
 
-    [Fact]
+    [TestMethod]
     public void ProcessSignatureBlock_WithEmptyHeaderPlaceholders_Success()
     {
         // Arrange
-        var markdown = @"
-## Approval Signatures
+        var markdown = """
 
-|               | Project Manager  | Director |
-|---------------|------------------|----------|
-| **Name**      |                  |          |
-| **Signature** |                  |          |
-| **Date**      |                  |          |
+                       ## Approval Signatures
 
----
+                       |               | Project Manager  | Director |
+                       |---------------|------------------|----------|
+                       | **Name**      |                  |          |
+                       | **Signature** |                  |          |
+                       | **Date**      |                  |          |
 
-## Client Signatures
+                       ---
 
-|               | Client Representative | Witness |
-|---------------|-----------------------|---------|
-| **Name**      | John Smith            |         |
-| **Signature** |                       |         |
-| **Date**      | 2025-01-15            |         |
-";
-        var renderer = new SignatureBlockRenderer();
+                       ## Client Signatures
+
+                       |               | Client Representative | Witness |
+                       |---------------|-----------------------|---------|
+                       | **Name**      | John Smith            |         |
+                       | **Signature** |                       |         |
+                       | **Date**      | 2025-01-15            |         |
+
+                       """;
 
         // Act
-        var html = renderer.ProcessSignatureBlock(markdown);
+        var html = SignatureBlockRenderer.ProcessSignatureBlock(markdown);
 
         // Assert
         Assert.Contains("<table", html);
@@ -206,21 +208,21 @@ public class SignatureBlockRendererTests
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPath));
             var acroForm = PdfAcroForm.GetAcroForm(pdfDoc, false);
-            Assert.NotNull(acroForm);
+            Assert.IsNotNull(acroForm);
 
             var fields = acroForm.GetAllFormFields();
 
             // All fields should be created even with empty headers in first column
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_ProjectManager_Date"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Name"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Signature"));
-            Assert.True(fields.ContainsKey("ApprovalSignatures_Director_Date"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Name"));
-            Assert.True(fields.ContainsKey("ClientSignatures_ClientRepresentative_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Signature"));
-            Assert.True(fields.ContainsKey("ClientSignatures_Witness_Date"));
+            Assert.Contains("ApprovalSignatures_ProjectManager_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_ProjectManager_Date", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Name", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Signature", fields.Keys);
+            Assert.Contains("ApprovalSignatures_Director_Date", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Name", fields.Keys);
+            Assert.Contains("ClientSignatures_ClientRepresentative_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Signature", fields.Keys);
+            Assert.Contains("ClientSignatures_Witness_Date", fields.Keys);
         }
         finally
         {

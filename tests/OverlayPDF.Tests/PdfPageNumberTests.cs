@@ -1,10 +1,8 @@
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
-using Xunit;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests;
@@ -13,7 +11,8 @@ namespace OverlayPDF.Tests;
 /// Tests for page number rendering.
 /// Verifies that page numbers are added to all pages except the first when <see cref="PdfOverlayOptions.AddPageNumbers"/> is true.
 /// </summary>
-public class PdfPageNumberTests
+[TestClass]
+public sealed class PdfPageNumberTests
 {
     // Multi-page markdown: uses a manual page break so the output has at least two pages.
     private const string MultiPageMarkdown = """
@@ -28,7 +27,7 @@ public class PdfPageNumberTests
         This content is on the second page.
         """;
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_AddPageNumbersFalse_NoPageNumberOnPage2()
     {
         var (markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath) = CreateTempPaths("no_pn");
@@ -41,11 +40,13 @@ public class PdfPageNumberTests
             CreatePdfGenerator(addPageNumbers: false)
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath);
 
-            Assert.True(File.Exists(outputPdfPath), "Output PDF should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "Output PDF should be created");
 
             using var pdfDocWithout = new PdfDocument(new PdfReader(outputPdfPath));
             var totalPages = pdfDocWithout.GetNumberOfPages();
-            Assert.True(totalPages >= 2, "PDF should have at least 2 pages");
+            Assert.IsGreaterThanOrEqualTo(2, totalPages, "PDF should have at least 2 pages");
+            for (var i = 1; i <= totalPages; i++)
+                Assert.IsEmpty(ReadFooter(pdfDocWithout.GetPage(i)).Entries, $"Unexpected footer on page {i}");
 
             // With page numbers disabled the extracted text should be the same whether
             // page numbers are enabled or not. Verify by comparing against the enabled variant.
@@ -56,12 +57,13 @@ public class PdfPageNumberTests
             try
             {
                 using var pdfDocWith = new PdfDocument(new PdfReader(outputWithNumbers));
+                AssertPageNumbers(pdfDocWith);
 
                 var page2Without = PdfTextExtractor.GetTextFromPage(pdfDocWithout.GetPage(2)).Trim();
                 var page2With = PdfTextExtractor.GetTextFromPage(pdfDocWith.GetPage(2)).Trim();
 
                 // When disabled, page 2 should have less text than when enabled (no page number).
-                Assert.True(page2Without.Length < page2With.Length,
+                Assert.IsLessThan(page2With.Length, page2Without.Length,
                     "Page 2 should have more text when page numbers are enabled");
             }
             finally
@@ -75,7 +77,7 @@ public class PdfPageNumberTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_AddPageNumbersTrue_PageNumberOnPage2()
     {
         var (markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath) = CreateTempPaths("with_pn");
@@ -88,17 +90,13 @@ public class PdfPageNumberTests
             CreatePdfGenerator(addPageNumbers: true)
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath);
 
-            Assert.True(File.Exists(outputPdfPath), "Output PDF should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "Output PDF should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var totalPages = pdfDoc.GetNumberOfPages();
-            Assert.True(totalPages >= 2, "PDF should have at least 2 pages");
+            Assert.IsGreaterThanOrEqualTo(2, totalPages, "PDF should have at least 2 pages");
 
-            // The number "2" should appear as isolated text on page 2 (the page number).
-            // We check that the extracted text, when split into tokens, contains "2".
-            var page2Text = PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(2)).Trim();
-            var tokens = page2Text.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            Assert.Contains("2", tokens);
+            AssertPageNumbers(pdfDoc);
         }
         finally
         {
@@ -106,7 +104,7 @@ public class PdfPageNumberTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_AddPageNumbersTrue_FirstPageHasNoPageNumber()
     {
         var (markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath) = CreateTempPaths("first_no_pn");
@@ -131,12 +129,13 @@ public class PdfPageNumberTests
             // Page 1 content should be the same whether page numbers are enabled or not.
             var page1With = PdfTextExtractor.GetTextFromPage(pdfWith.GetPage(1)).Trim();
             var page1Without = PdfTextExtractor.GetTextFromPage(pdfWithout.GetPage(1)).Trim();
-            Assert.Equal(page1Without, page1With);
+            Assert.AreEqual(page1Without, page1With);
+            AssertPageNumbers(pdfWith);
 
             // Page 2 should have extra content (the page number) when enabled.
             var page2With = PdfTextExtractor.GetTextFromPage(pdfWith.GetPage(2)).Trim();
             var page2Without = PdfTextExtractor.GetTextFromPage(pdfWithout.GetPage(2)).Trim();
-            Assert.True(page2With.Length > page2Without.Length,
+            Assert.IsGreaterThan(page2Without.Length, page2With.Length,
                 "Page 2 should have more text when page numbers are enabled");
         }
         finally
@@ -145,10 +144,10 @@ public class PdfPageNumberTests
         }
     }
 
-    [Theory]
-    [InlineData(PageNumberAlignment.Left)]
-    [InlineData(PageNumberAlignment.Center)]
-    [InlineData(PageNumberAlignment.Right)]
+    [TestMethod]
+    [DataRow(PageNumberAlignment.Left)]
+    [DataRow(PageNumberAlignment.Center)]
+    [DataRow(PageNumberAlignment.Right)]
     public void GeneratePdfFromMarkdownWithTemplates_AddPageNumbers_AllAlignmentsProducePageNumber(
         PageNumberAlignment alignment)
     {
@@ -163,15 +162,12 @@ public class PdfPageNumberTests
             CreatePdfGenerator(addPageNumbers: true, alignment)
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, outputPdfPath, firstTemplatePath, contTemplatePath);
 
-            Assert.True(File.Exists(outputPdfPath), "Output PDF should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "Output PDF should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
-            Assert.True(pdfDoc.GetNumberOfPages() >= 2, "PDF should have at least 2 pages");
+            Assert.IsGreaterThanOrEqualTo(2, pdfDoc.GetNumberOfPages(), "PDF should have at least 2 pages");
 
-            // Page number "2" must appear on page 2 regardless of alignment.
-            var page2Text = PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(2)).Trim();
-            var tokens = page2Text.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            Assert.Contains("2", tokens);
+            AssertPageNumbers(pdfDoc);
         }
         finally
         {
@@ -179,12 +175,12 @@ public class PdfPageNumberTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdownWithTemplates_DifferentAlignments_ProduceDifferentXPositions()
     {
         var (markdownPath, leftPdfPath, firstTemplatePath, contTemplatePath) = CreateTempPaths("align_cmp_left");
         var centerPdfPath = leftPdfPath.Replace("align_cmp_left", "align_cmp_center");
-        var rightPdfPath  = leftPdfPath.Replace("align_cmp_left", "align_cmp_right");
+        var rightPdfPath = leftPdfPath.Replace("align_cmp_left", "align_cmp_right");
 
         File.WriteAllText(markdownPath, MultiPageMarkdown);
         CreateMinimalTemplatePdf(firstTemplatePath);
@@ -199,27 +195,56 @@ public class PdfPageNumberTests
             CreatePdfGenerator(addPageNumbers: true, PageNumberAlignment.Right)
                 .GeneratePdfFromMarkdownWithTemplates(markdownPath, rightPdfPath, firstTemplatePath, contTemplatePath);
 
-            using var leftDoc   = new PdfDocument(new PdfReader(leftPdfPath));
+            using var leftDoc = new PdfDocument(new PdfReader(leftPdfPath));
             using var centerDoc = new PdfDocument(new PdfReader(centerPdfPath));
-            using var rightDoc  = new PdfDocument(new PdfReader(rightPdfPath));
+            using var rightDoc = new PdfDocument(new PdfReader(rightPdfPath));
 
-            var leftX   = GetPageNumberXPosition(leftDoc.GetPage(2));
+            var leftX = GetPageNumberXPosition(leftDoc.GetPage(2));
             var centerX = GetPageNumberXPosition(centerDoc.GetPage(2));
-            var rightX  = GetPageNumberXPosition(rightDoc.GetPage(2));
+            var rightX = GetPageNumberXPosition(rightDoc.GetPage(2));
 
-            Assert.NotNull(leftX);
-            Assert.NotNull(centerX);
-            Assert.NotNull(rightX);
+            Assert.IsNotNull(leftX);
+            Assert.IsNotNull(centerX);
+            Assert.IsNotNull(rightX);
 
             // Left < Center < Right
-            Assert.True(leftX.Value < centerX.Value,
+            Assert.IsLessThan(centerX.Value, leftX.Value,
                 $"Left ({leftX}) should be less than Center ({centerX})");
-            Assert.True(centerX.Value < rightX.Value,
+            Assert.IsLessThan(rightX.Value, centerX.Value,
                 $"Center ({centerX}) should be less than Right ({rightX})");
         }
         finally
         {
             Cleanup(markdownPath, leftPdfPath, centerPdfPath, rightPdfPath, firstTemplatePath, contTemplatePath);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void GeneratePdfFromMarkdown_WithoutTemplates_RespectsPageNumberOption(bool addPageNumbers)
+    {
+        var (markdownPath, outputPdfPath, _, _) = CreateTempPaths("standalone");
+        File.WriteAllText(markdownPath, MultiPageMarkdown);
+
+        try
+        {
+            CreatePdfGenerator(addPageNumbers).GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
+            using var pdf = new PdfDocument(new PdfReader(outputPdfPath));
+            Assert.IsGreaterThanOrEqualTo(2, pdf.GetNumberOfPages());
+            if (addPageNumbers)
+            {
+                AssertPageNumbers(pdf);
+            }
+            else
+            {
+                for (var i = 1; i <= pdf.GetNumberOfPages(); i++)
+                    Assert.IsEmpty(ReadFooter(pdf.GetPage(i)).Entries, $"Unexpected footer on page {i}");
+            }
+        }
+        finally
+        {
+            Cleanup(markdownPath, outputPdfPath);
         }
     }
 
@@ -267,26 +292,34 @@ public class PdfPageNumberTests
             PageNumberAlignment = alignment
         });
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
-        var markdownProcessor = new MarkdownProcessor(
-            new TimelineRenderer(),
-            new SignatureBlockRenderer(),
-            mermaidRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        var markdownProcessor = new MarkdownProcessor(mermaidRenderer);
 
-        return new PdfGenerator(options, markdownProcessor, loggerFactory.CreateLogger<PdfGenerator>());
+        return new PdfGenerator(options, markdownProcessor, Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance);
     }
 
     /// <summary>
     /// Extracts the x-coordinate of the page number text at the bottom of the page.
     /// Returns null if no text is found near the expected page number y-position.
     /// </summary>
-    private static float? GetPageNumberXPosition(PdfPage page)
+    private static float? GetPageNumberXPosition(PdfPage page) => ReadFooter(page).X;
+
+    private static TextPositionStrategy ReadFooter(PdfPage page)
     {
         var strategy = new TextPositionStrategy();
         var processor = new PdfCanvasProcessor(strategy);
         processor.ProcessPageContent(page);
-        return strategy.X;
+        return strategy;
+    }
+
+    private static void AssertPageNumbers(PdfDocument pdf)
+    {
+        Assert.IsEmpty(ReadFooter(pdf.GetPage(1)).Entries, "First page must not be numbered");
+        for (var i = 2; i <= pdf.GetNumberOfPages(); i++)
+        {
+            var entries = ReadFooter(pdf.GetPage(i)).Entries;
+            Assert.HasCount(1, entries, $"Page {i} must contain exactly one page number");
+            Assert.AreEqual(i.ToString(System.Globalization.CultureInfo.InvariantCulture), entries[0].Text);
+        }
     }
 }

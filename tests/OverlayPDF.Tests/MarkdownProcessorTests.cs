@@ -1,22 +1,44 @@
-using Microsoft.Extensions.Logging;
 using OverlayPDF.Markdown;
-using Xunit;
 
 namespace OverlayPDF.Tests;
 
 /// <summary>
 /// Tests for <see cref="MarkdownProcessor"/>.
 /// </summary>
-public class MarkdownProcessorTests
+[TestClass]
+public sealed class MarkdownProcessorTests
 {
+    [TestMethod]
+    public void ProcessMarkdown_EmptyInput_ReturnsEmpty()
+    {
+        Assert.IsEmpty(CreateProcessor().ProcessMarkdown(string.Empty));
+    }
+
+    [TestMethod]
+    public void ProcessMarkdown_OrdinaryText_PreservesText()
+    {
+        Assert.AreEqual("Ordinary text", CreateProcessor().ProcessMarkdown("Ordinary text"));
+    }
+
+    [TestMethod]
+    public void ProcessMarkdown_ExplicitPageBreak_ProducesPageBreakMarkup()
+    {
+        var result = CreateProcessor().ProcessMarkdown("Before\n----\nAfter");
+        Assert.Contains("page-break-after: always;", result);
+    }
+
+    [TestMethod]
+    [DataRow("A → B, €50, 😀, 𝄞")]
+    [DataRow("`x ≤ y 😀` and [link](https://example.com/é?q=€)")]
+    public void ProcessMarkdown_Unicode_PreservesSourceText(string markdown)
+    {
+        Assert.AreEqual(markdown, CreateProcessor().ProcessMarkdown(markdown));
+    }
+
     private static MarkdownProcessor CreateProcessor()
     {
-        var loggerFactory = LoggerFactory.Create(b => b.AddConsole());
-        var timelineRenderer = new TimelineRenderer();
-        var signatureBlockRenderer = new SignatureBlockRenderer();
-        var flowchartRenderer = new FlowchartRenderer();
         var mermaidRenderer = new MermaidRenderer(
-            loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
-        return new MarkdownProcessor(timelineRenderer, signatureBlockRenderer, mermaidRenderer);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance);
+        return new MarkdownProcessor(mermaidRenderer);
     }
 }

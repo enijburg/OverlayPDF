@@ -7,7 +7,7 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Renders timeline diagrams as SVG from simple timeline markup.
 /// </summary>
-public partial class TimelineRenderer
+public static partial class TimelineRenderer
 {
     [GeneratedRegex("^(m|milestone)$", RegexOptions.IgnoreCase)]
     private static partial Regex MilestonePatternRegex();
@@ -21,7 +21,7 @@ public partial class TimelineRenderer
     /// <summary>
     /// Generates an SVG timeline diagram from timeline markup text.
     /// </summary>
-    public string GenerateTimelineSvg(string timelineText)
+    public static string GenerateTimelineSvg(string timelineText)
     {
         if (string.IsNullOrWhiteSpace(timelineText)) return string.Empty;
 
@@ -32,12 +32,12 @@ public partial class TimelineRenderer
             .ToList();
 
         var title = string.Empty;
-        var sections = new List<TimelineSection>();
+        List<TimelineSection> sections = [];
 
         List<TimelineTask>? currentTasks = null;
 
         // Date parsing patterns fallback
-        var datePatterns = new[] { "yyyy-MM-dd", "yyyy-M-d", "yyyy/MM/dd", "MM/dd/yyyy", "M/d/yyyy" };
+        string[] datePatterns = ["yyyy-MM-dd", "yyyy-M-d", "yyyy/MM/dd", "MM/dd/yyyy", "M/d/yyyy"];
 
         foreach (var raw in lines)
         {
@@ -63,7 +63,7 @@ public partial class TimelineRenderer
             {
                 var sec = line[8..].Trim();
                 currentTasks = [];
-                sections.Add(new TimelineSection(sec, currentTasks));
+                sections.Add(new(sec, currentTasks));
                 continue;
             }
 
@@ -81,7 +81,7 @@ public partial class TimelineRenderer
                 var durationToken = restParts.Length >= 3 ? restParts[2] : "1d";
 
                 if (DateTime.TryParseExact(dateToken, datePatterns, CultureInfo.InvariantCulture, DateTimeStyles.None, out var startDate) ||
-                    DateTime.TryParse(dateToken, out startDate))
+                    DateTime.TryParse(dateToken, CultureInfo.InvariantCulture, out startDate))
                 {
                     var durToken = durationToken.Trim();
                     var durLower = durToken.ToLowerInvariant();
@@ -115,14 +115,14 @@ public partial class TimelineRenderer
                         }
                     }
 
-                    currentTasks.Add(new TimelineTask(label, startDate, days, isMilestone));
+                    currentTasks.Add(new(label, startDate, days, isMilestone));
                 }
             }
         }
 
         // Flatten tasks to determine date range
         var allTasks = sections.SelectMany(s => s.Tasks.Select(t => (s.SectionTitle, t.Label, t.Start, t.DurationDays, t.IsMilestone))).ToList();
-        if (!allTasks.Any()) return "<pre>No tasks parsed in timeline</pre>";
+        if (allTasks.Count == 0) return "<pre>No tasks parsed in timeline</pre>";
 
         var minDate = allTasks.Min(t => t.Start);
         var maxEnd = allTasks.Max(t => t.Start.AddDays(t.DurationDays));

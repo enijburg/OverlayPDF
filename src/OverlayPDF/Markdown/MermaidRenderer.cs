@@ -7,7 +7,7 @@ namespace OverlayPDF.Markdown;
 /// Flowchart diagrams are rendered via <see cref="FlowchartRenderer"/>.
 /// Unsupported diagram types are returned as preformatted HTML fallbacks.
 /// </summary>
-public class MermaidRenderer(ILogger<MermaidRenderer> logger, FlowchartRenderer flowchartRenderer)
+public class MermaidRenderer(ILogger<MermaidRenderer> logger)
 {
     /// <summary>
     /// Converts a Mermaid diagram definition to an inline SVG string.
@@ -23,7 +23,7 @@ public class MermaidRenderer(ILogger<MermaidRenderer> logger, FlowchartRenderer 
         {
             try
             {
-                return flowchartRenderer.RenderToSvg(mermaidDefinition);
+                return FlowchartRenderer.RenderToSvg(mermaidDefinition);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
