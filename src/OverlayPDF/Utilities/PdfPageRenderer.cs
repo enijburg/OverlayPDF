@@ -1,3 +1,4 @@
+using System.Globalization;
 using iText.IO.Font.Constants;
 using iText.Kernel.Font;
 using iText.Kernel.Pdf;
@@ -25,7 +26,7 @@ internal static class PdfPageRenderer
         const float fontSize = 9f;
 
         var font = PdfFontFactory.CreateFont(StandardFonts.HELVETICA);
-        var text = pageNumber.ToString();
+        var text = pageNumber.ToString(CultureInfo.InvariantCulture);
         var pageWidth = page.GetPageSize().GetWidth();
         var textWidth = font.GetWidth(text, fontSize);
 

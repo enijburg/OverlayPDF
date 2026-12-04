@@ -458,7 +458,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             .UseAdvancedExtensions()
             .Build();
         var document = Markdig.Markdown.Parse(markdown, pipeline);
-        var headings = new List<(int Level, string Text, string Id)>();
+        List<(int Level, string Text, string Id)> headings = [];
 
         foreach (var block in document)
         {
@@ -525,9 +525,9 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var namesLookup = rawNamesTree != null
             ? new Dictionary<string, PdfObject>(rawNamesTree.Count, StringComparer.Ordinal)
             : null;
-        if (rawNamesTree != null)
+        if (rawNamesTree != null && namesLookup != null)
             foreach (var kvp in rawNamesTree)
-                namesLookup![kvp.Key.GetValue()] = kvp.Value;
+                namesLookup[kvp.Key.GetValue()] = kvp.Value;
 
         // Maps heading level → the most-recently-added outline at that level so we can nest children.
         var parentsByLevel = new Dictionary<int, PdfOutline> { [0] = root };

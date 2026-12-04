@@ -1,10 +1,10 @@
-﻿using Microsoft.Extensions.Hosting;
+using iText.Kernel.Geom;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Configuration;
-using Path = System.IO.Path;
-using iText.Kernel.Geom;
 using OverlayPDF.Markdown;
+using Path = System.IO.Path;
 
 namespace OverlayPDF;
 
@@ -43,7 +43,7 @@ public class PdfOverlayService(
 
         logger.LogInformation("Applying templates to: '{Filename}'", Path.GetFileName(filename));
 
-        var outputFilename = Path.Combine(Path.GetDirectoryName(filename)!,
+        var outputFilename = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(filename)) ?? Directory.GetCurrentDirectory(),
             $"{Path.GetFileNameWithoutExtension(filename)}_{configuration["FileSuffix"]}.pdf");
 
         var inputExtension = Path.GetExtension(filename);

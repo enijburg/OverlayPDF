@@ -113,7 +113,7 @@ public partial class FlowchartRenderer
         var model = new FlowModel();
         var lines = definition.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
         var sgStack = new Stack<FlowSubgraph>();
-        var deferredStyles = new List<(string Id, string Props)>();
+        List<(string Id, string Props)> deferredStyles = [];
 
         foreach (var raw in lines)
         {
@@ -218,7 +218,7 @@ public partial class FlowchartRenderer
 
                 if (prevId is not null && targetId is not null)
                 {
-                    model.Edges.Add(new FlowEdge(prevId, targetId, label, style, arrow));
+                    model.Edges.Add(new(prevId, targetId, label, style, arrow));
                     prevId = targetId;
                 }
             }
@@ -337,8 +337,8 @@ public partial class FlowchartRenderer
     {
         if (model.Nodes.Count == 0) return;
 
-        var outgoing = new Dictionary<string, List<string>>();
-        var incoming = new Dictionary<string, List<string>>();
+        Dictionary<string, List<string>> outgoing = [];
+        Dictionary<string, List<string>> incoming = [];
         foreach (var nid in model.Nodes.Keys) { outgoing[nid] = []; incoming[nid] = []; }
 
         foreach (var e in model.Edges)
@@ -476,7 +476,7 @@ public partial class FlowchartRenderer
             // Returns the secondary-axis centres of neighbouring nodes on the given side.
             List<double> NeighborCenters(bool usePreds)
             {
-                var result = new List<double>();
+                List<double> result = [];
                 foreach (var e in model.Edges)
                 {
                     var nbId = usePreds ? (e.To == node.Id ? e.From : null)

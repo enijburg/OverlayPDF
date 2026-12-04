@@ -107,7 +107,7 @@ public class SignatureBlockRenderer
         var signatoryColumns = headerCells.Skip(1).ToList();
 
         // Parse data rows
-        var dataRows = new List<List<string>>();
+        List<List<string>> dataRows = [];
         for (int i = separatorIndex + 1; i < tableLines.Count; i++)
         {
             if (tableLines[i].Contains('|'))
