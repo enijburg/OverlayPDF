@@ -85,8 +85,8 @@ dotnet_diagnostic.IDE0306.severity = error
 # Prefer constant-time collection properties where they are available.
 dotnet_diagnostic.CA1860.severity = error
 
-# IDE0005: Remove unnecessary usings - hidden by default, so `dotnet format --severity info` (used by the format hook) would skip it
-dotnet_diagnostic.IDE0005.severity = suggestion
+# Reject unnecessary using directives.
+dotnet_diagnostic.IDE0005.severity = error
 
 [tests/**/*.cs]
 # MSTest 4.x: use the unified Assert API and explicit exception semantics.
