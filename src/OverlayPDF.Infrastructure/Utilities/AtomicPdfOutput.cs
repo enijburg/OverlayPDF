@@ -16,8 +16,9 @@ internal static class AtomicPdfOutput
         }
     }
 
-    internal static void Write(string destination, Action<string> render)
+    internal static void Write(string destination, Action<string> render, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var target = Path.GetFullPath(destination);
         var directory = Path.GetDirectoryName(target) ?? Directory.GetCurrentDirectory();
         var staging = Path.Combine(directory, $".overlaypdf-{Guid.NewGuid():N}.pdf");
@@ -34,15 +35,26 @@ internal static class AtomicPdfOutput
                 throw new OutputPublicationException($"Cannot create staging PDF for '{target}'.", ex);
             }
 
-            render(staging);
-            using (var document = new PdfDocument(new PdfReader(staging)))
+            try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                render(staging);
+                cancellationToken.ThrowIfCancellationRequested();
+                using var document = new PdfDocument(new PdfReader(staging));
                 if (document.GetNumberOfPages() < 1)
                     throw new InvalidDataException("Generated PDF has no pages.");
+            }
+            catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
+                                       ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                // A synchronous PDF library can wrap cancellation raised by a resource callback.
+                throw new OperationCanceledException("PDF rendering was cancelled.", ex, cancellationToken);
             }
 
             try
             {
+                // This is the last cancellation checkpoint. Once the rename succeeds, publication is complete.
+                cancellationToken.ThrowIfCancellationRequested();
                 // Both paths are in the same directory: never truncate the destination in place.
                 File.Move(staging, target, overwrite: true);
             }

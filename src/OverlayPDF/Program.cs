@@ -1,3 +1,4 @@
 using OverlayPDF.Cli;
 
-return (int)CliApplication.Run(args);
+using var cancellation = new ConsoleCancellationScope();
+return (int)CliApplication.Run(args, cancellationToken: cancellation.Token);

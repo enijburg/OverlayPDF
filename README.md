@@ -93,6 +93,11 @@ The output file is created beside the input with suffix `_<template-name>.pdf` o
 
 Exit codes: `0` success, `1` unexpected failure, `2` invalid arguments, `3` invalid configuration, `4` missing input, `5` rendering/processing failure, `6` output publication failure, `130` cancellation.
 
+### Cooperative cancellation
+
+Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellation. OverlayPDF stops at cooperative checkpoints and returns exit code 130 when cancellation prevents publication. Existing destination files remain unchanged and temporary staging files are cleaned up on normal cancellation, subject to filesystem access. Resource reads, Markdown special blocks, heading processing, page stamping and final publication observe the same cancellation token. Synchronous Markdig, diagram and iText operations may need to finish or unwind before cancellation is observed; cancellation is not a forced interruption. Once the final same-directory rename succeeds, the operation returns success, even if cancellation arrives immediately afterward. A cancellation racing with that rename can therefore still result in a fully published PDF. Forced process termination and SIGTERM are outside this cooperative Ctrl+C contract.
+
+
 > **Tip:** Create a desktop shortcut to `OverlayPDF.exe` and drag-and-drop PDF or Markdown files onto it for quick processing.
 
 ---

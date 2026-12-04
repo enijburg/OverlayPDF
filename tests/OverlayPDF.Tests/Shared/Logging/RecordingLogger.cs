@@ -5,7 +5,7 @@ namespace OverlayPDF.Tests.Shared.Logging;
 internal sealed record RecordedLog(LogLevel Level, string Message, string Template,
     IReadOnlyDictionary<string, object?> Properties, Exception? Exception);
 
-internal sealed class RecordingLogger<T>(bool enabled) : ILogger<T>
+internal sealed class RecordingLogger<T>(bool enabled, Action<RecordedLog>? onLog = null) : ILogger<T>
 {
     internal List<RecordedLog> Entries { get; } = [];
 
@@ -24,6 +24,8 @@ internal sealed class RecordingLogger<T>(bool enabled) : ILogger<T>
 
         var properties = values.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var template = properties["{OriginalFormat}"] as string ?? throw new InvalidDataException("Missing log template.");
-        Entries.Add(new(logLevel, formatter(state, exception), template, properties, exception));
+        RecordedLog entry = new(logLevel, formatter(state, exception), template, properties, exception);
+        Entries.Add(entry);
+        onLog?.Invoke(entry);
     }
 }

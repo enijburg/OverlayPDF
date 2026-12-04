@@ -6,8 +6,8 @@ namespace OverlayPDF.Application.GenerateMarkdownPdf;
 public interface IMarkdownPdfRenderer
 {
     /// <summary>Renders standalone Markdown using the default page size.</summary>
-    void RenderStandalone(DocumentPath source, PdfOutput output);
+    void RenderStandalone(DocumentPath source, PdfOutput output, CancellationToken cancellationToken);
 
     /// <summary>Renders Markdown with first-page and continuation stationery.</summary>
-    void RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery);
+    void RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken);
 }
