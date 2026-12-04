@@ -292,15 +292,11 @@ flowchart LR
 
 ### Unicode and Special Characters
 
-The application automatically converts problematic Unicode characters for maximum PDF compatibility:
+Unicode characters are retained in the Markdown source, including supplementary-plane characters, mathematical symbols, arrows, currencies, code examples and URLs. Glyph rendering depends on available fonts; configure `FontsDirectory` with suitable Unicode fonts when the standard PDF fonts do not contain the required glyphs. No global replacement with ASCII or UTF-16 surrogate entities is performed.
 
-| Category | Handling |
-|---|---|
-| Arrows (→, ←, ↔) | Converted to ASCII equivalents |
-| Mathematical symbols (≠, ≤, ≥) | Converted to HTML entities |
-| Currency symbols (€, £, ¥) | Preserved via HTML entities |
-| Smart quotes (" " ' ') | Converted to HTML entities |
-| Accented characters (é, ñ, ü) | Preserved as-is |
+### External resources
+
+Embedded images and CSS may read regular local files within the input Markdown document directory and its subdirectories. Network URLs, UNC paths, directory escapes and symbolic links/reparse points in that root are rejected. Each retrieved file is limited to 16 MiB and cumulative retrieved files to 64 MiB per render. Policy violations prevent output publication. Ordinary hyperlinks are not fetched. Inline data URLs are handled separately by pdfHTML and are not covered by these external-file limits. This is a resource-access guard, not a sandbox for hostile files or concurrently modified directories.
 
 ### Styling
 
@@ -320,23 +316,10 @@ Default styling applied to Markdown-generated PDFs:
 
 ## Known Issues
 
-### AcroForm Fields Not Preserved During PDF Merge
-
-When overlaying a PDF that contains AcroForm fields (fillable form fields) with template PDFs, the form fields are **not copied** to the final merged PDF. Only the visual appearance of the content is preserved.
-
-**Impact:** Interactive form fields (text fields, checkboxes, signature fields, etc.) are flattened in the output — values are rendered as static text.
-
-> **Note:** This does **not** affect signature blocks generated from Markdown using the `signatures` code block feature. Those fields use a different rendering path (HTML → PDF with AcroForm generation) and are preserved correctly.
-
-**Workarounds:**
-- For external PDFs with form fields, apply the fields after the merge operation.
-- For signature blocks, use the Markdown `signatures` feature, which generates AcroForm fields that survive the overlay process.
-
-<details>
-<summary>Technical details</summary>
-
-The overlay process uses `PdfFormXObject` and `CopyAsFormXObject()` to apply margins to the content PDF before merging with templates. This flattens the page content into an XObject, which does not preserve AcroForm fields. While `CopyPagesTo()` would preserve form fields, it does not support the margin adjustments required for proper template alignment. For Markdown-generated PDFs, this is solved by adding margins directly to the HTML before PDF conversion, bypassing `CopyAsFormXObject()` entirely.
-</details>
+- Unicode glyph coverage depends on the configured fonts, including supplementary characters.
+- Signed/certified or encrypted source PDFs are deliberately rejected. Existing PDF/A and PDF/UA conformance is not guaranteed after stamping.
+- Stationery and source page rotations must match; mixed sizes require the explicit scaling policy.
+- External resource filtering is enforced at the pdfHTML resource-retrieval boundary. It is not a general execution sandbox.
 
 ---
 

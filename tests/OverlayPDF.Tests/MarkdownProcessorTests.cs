@@ -27,6 +27,14 @@ public sealed class MarkdownProcessorTests
         Assert.Contains("page-break-after: always;", result);
     }
 
+    [TestMethod]
+    [DataRow("A → B, €50, 😀, 𝄞")]
+    [DataRow("`x ≤ y 😀` and [link](https://example.com/é?q=€)")]
+    public void ProcessMarkdown_Unicode_PreservesSourceText(string markdown)
+    {
+        Assert.AreEqual(markdown, CreateProcessor().ProcessMarkdown(markdown));
+    }
+
     private static MarkdownProcessor CreateProcessor()
     {
         var mermaidRenderer = new MermaidRenderer(

@@ -42,17 +42,13 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var templateRect = initialTemplateDoc.GetPage(1).GetPageSize();
         var pageSize = new PageSize(templateRect.GetWidth(), templateRect.GetHeight());
 
-        // Extract headings once here so we don't need to re-read the file inside the try block.
-        var rawMarkdown = File.ReadAllText(markdownPath);
-        var headings = ExtractHeadings(rawMarkdown);
-
         // First, generate PDF from markdown to a temporary location
         var tempContentPdf = Path.GetTempFileName();
         try
         {
             // Render intermediate content without final document decorations.
             // Page numbers and bookmarks are added after the template pages are composed.
-            RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false);
+            var headings = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false);
 
             // Now merge with templates, preserving form fields
             using var contentPdfDoc = new PdfDocument(new PdfReader(tempContentPdf));
@@ -173,7 +169,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true));
     }
 
-    private void RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
+    private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
     {
         _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
@@ -197,7 +193,9 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
             .UseAdvancedExtensions()
             .Build();
-        var html = Markdig.Markdown.ToHtml(markdown, pipeline);
+        var document = Markdig.Markdown.Parse(markdown, pipeline);
+        var headings = ExtractHeadings(document);
+        var html = document.ToHtml(pipeline);
 
         // Apply CSS styling
         var fontFamily = _overlayOptions.DefaultFontFamily;
@@ -210,7 +208,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var leftMargin = _overlayOptions.LeftMarginPoints;
         var rightMargin = _overlayOptions.RightMarginPoints;
 
-        var style = $$"""
+        var style = FormattableString.Invariant($"""
                       <style>
                           body {
                               font-family: {{fontFamily}};
@@ -329,7 +327,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
                               margin-right: {{rightMargin}}pt;
                           }
                       </style>
-                      """;
+                      """);
 
         html = style + html;
 
@@ -342,7 +340,6 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         // Injecting a hidden <div> with an empty anchor for every heading forces iText
         // to create the destinations without adding any visible content or link
         // annotations to the PDF (display:none suppresses layout).
-        var headings = ExtractHeadings(markdown);
         if (headings.Count > 0)
         {
             var sb = new StringBuilder("<div style=\"display:none\">");
@@ -360,6 +357,8 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var converterProperties = new ConverterProperties();
         var baseDir = Path.GetDirectoryName(Path.GetFullPath(markdownPath)) ?? Directory.GetCurrentDirectory();
         converterProperties.SetBaseUri(baseDir);
+        var resourceRetriever = new LocalMarkdownResourceRetriever(baseDir);
+        converterProperties.SetResourceRetriever(resourceRetriever);
 
         // Only enable AcroForm creation if signature blocks are present
         if (hasSignatureBlocks)
@@ -373,7 +372,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         fontProvider.AddStandardPdfFonts();
 
         var fontsDir = _overlayOptions.FontsDirectory;
-        if (string.IsNullOrEmpty(fontsDir))
+        if (string.IsNullOrEmpty(fontsDir) && !string.IsNullOrEmpty(_overlayOptions.TemplateDirectory))
         {
             try
             {
@@ -403,12 +402,15 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         converterProperties.SetFontProvider(fontProvider);
 
         HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
+        resourceRetriever.ThrowIfDenied();
         // pdf is now closed by HtmlConverter — named destinations exist in the file.
 
         // Post-process: reopen the generated PDF to add bookmarks and/or page numbers.
         // Both operations share a single stamping pass to avoid extra file I/O.
         if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
             PostProcessPdf(outputPdfPath, headings);
+
+        return headings;
     }
 
     /// <summary>
@@ -457,7 +459,11 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
             .UseAdvancedExtensions()
             .Build();
-        var document = Markdig.Markdown.Parse(markdown, pipeline);
+        return ExtractHeadings(Markdig.Markdown.Parse(markdown, pipeline));
+    }
+
+    private static List<(int Level, string Text, string Id)> ExtractHeadings(MarkdownDocument document)
+    {
         List<(int Level, string Text, string Id)> headings = [];
 
         foreach (var block in document)

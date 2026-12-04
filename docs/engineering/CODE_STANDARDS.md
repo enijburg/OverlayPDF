@@ -21,3 +21,7 @@ PDF dependencies remain at their existing compatible versions pending restore/au
 ## JSON dependencies
 
 Use the System.Text.Json implementation supplied by .NET 11. iText 9.4.0 already uses System.Text.Json in its .NET Standard assets, but requests Microsoft.Extensions.DependencyModel 1.1.0, which transitively requests Newtonsoft.Json 9.0.1. The application explicitly selects Microsoft.Extensions.DependencyModel 11.0.0 instead. No Newtonsoft.Json package pin or vulnerability suppression is needed. The architecture regression test checks the restored production dependency graph using System.Text.Json. Retire the override only after reviewing the dependency graph of an updated iText release.
+
+## PDF reliability and resource access
+
+Publish PDFs only via the same-directory staging mechanism. Never delete or truncate existing output before rendering and validation complete. Preserve existing source document semantics by stamping rather than flattening pages. Reject signed/certified and encrypted source PDFs. Preserve source geometry; template scaling is explicit. The Markdown resource retriever rejects remote and out-of-root file access and enforces byte limits. Its single scoped CS0618 compatibility exception is required by pdfHTML 6.3.0, whose converter still uses the deprecated StyledXmlParser resource interface. Remove the exception when the library exposes the replacement IO resource interface. Never suppress security or analyzer diagnostics globally.
