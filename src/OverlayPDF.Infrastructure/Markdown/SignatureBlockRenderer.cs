@@ -10,7 +10,10 @@ public static class SignatureBlockRenderer
     /// <summary>
     /// Processes a signature block and generates HTML with form fields.
     /// </summary>
-    public static string ProcessSignatureBlock(string signaturesText)
+    public static string ProcessSignatureBlock(string signaturesText) =>
+        ProcessSignatureBlock(signaturesText, new(StringComparer.Ordinal));
+
+    internal static string ProcessSignatureBlock(string signaturesText, HashSet<string> fieldNames)
     {
         if (string.IsNullOrWhiteSpace(signaturesText)) return string.Empty;
 
@@ -52,7 +55,7 @@ public static class SignatureBlockRenderer
             var tableLines = lines.Skip(contentStartIndex).ToList();
             if (tableLines.Count >= 2) // Need at least header and separator
             {
-                var html = ParseSignatureTable(tableLines, sectionTitle ?? "Unknown");
+                var html = ParseSignatureTable(tableLines, sectionTitle ?? "Unknown", fieldNames);
                 sb.AppendLine(html);
             }
         }
@@ -61,7 +64,7 @@ public static class SignatureBlockRenderer
         return sb.ToString();
     }
 
-    private static string ParseSignatureTable(List<string> tableLines, string sectionName)
+    private static string ParseSignatureTable(List<string> tableLines, string sectionName, HashSet<string> fieldNames)
     {
         // Find the table header and separator
         var headerIndex = -1;
@@ -168,6 +171,8 @@ public static class SignatureBlockRenderer
                 // Check if this is a pre-filled value or a field placeholder
                 if (string.IsNullOrWhiteSpace(cellValue) || cellValue.Contains("...") || cellValue.All(c => char.IsWhiteSpace(c) || c == '.'))
                 {
+                    // Duplicate normalized names must not create linked widgets of the same PDF field.
+                    uniqueFieldName = ReserveFieldName(fieldNames, uniqueFieldName);
                     // Determine if this is a signature field
                     var isSignatureField = cleanFieldName.Contains("Signature", StringComparison.OrdinalIgnoreCase);
 
@@ -194,5 +199,18 @@ public static class SignatureBlockRenderer
         sb.AppendLine("</table>");
 
         return sb.ToString();
+    }
+
+    private static string ReserveFieldName(HashSet<string> fieldNames, string baseName)
+    {
+        if (fieldNames.Add(baseName))
+            return baseName;
+
+        for (var suffix = 2; ; suffix++)
+        {
+            var candidate = FormattableString.Invariant($"{baseName}_{suffix}");
+            if (fieldNames.Add(candidate))
+                return candidate;
+        }
     }
 }
