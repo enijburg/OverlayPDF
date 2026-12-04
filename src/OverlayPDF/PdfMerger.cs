@@ -107,7 +107,8 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
             }
 
             // Log the applied template for this page
-            logger.LogInformation("Applied template to page {Page}: {Template}", i, appliedTemplatePath);
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Applied template to page {Page}: {Template}", i, appliedTemplatePath);
 
             // Add page number on non-first pages if configured
             if (!useFirstTemplate && _overlayOptions.AddPageNumbers)

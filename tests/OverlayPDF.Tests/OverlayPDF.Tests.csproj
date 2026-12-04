@@ -4,6 +4,8 @@
     <IsTestProject>true</IsTestProject>
     <TestingExtensionsProfile>Default</TestingExtensionsProfile>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Test method names document behavior; tests are not a shipped public API. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OverlayPDF/OverlayPDF.csproj" />

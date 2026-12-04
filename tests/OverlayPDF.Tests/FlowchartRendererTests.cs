@@ -8,7 +8,7 @@ namespace OverlayPDF.Tests;
 /// Tests for FlowchartRenderer native Mermaid flowchart SVG generation.
 /// </summary>
 [TestClass]
-public sealed class FlowchartRendererTests
+public sealed partial class FlowchartRendererTests
 {
     [TestMethod]
     public void CanRender_WithFlowchartDefinition_ReturnsTrue()
@@ -371,11 +371,7 @@ public sealed class FlowchartRendererTests
         yValue = 0;
         // Use a lookahead so the two attributes can appear in any order.
         // RegexOptions.Singleline allows [^>] to span newlines within a tag.
-        var m = Regex.Match(svg,
-            """
-            <rect\b(?=[^>]*stroke-dasharray="6 3")[^>]*\by="(-?[\d.]+)"
-            """,
-            RegexOptions.Singleline);
+        var m = SubgraphYRegex().Match(svg);
         if (!m.Success) return false;
         yValue = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
         return true;
@@ -415,9 +411,7 @@ public sealed class FlowchartRendererTests
         Assert.Contains("#50C878", result);
         Assert.Contains("#CD5C5C", result);
         // All five nodes are present as rect elements
-        Assert.HasCount(5, Regex.Matches(result, """
-                                                 <rect[^>]+rx="4"
-                                                 """));
+        Assert.HasCount(5, RoundedRectRegex().Matches(result));
     }
 
     [TestMethod]
@@ -439,12 +433,10 @@ public sealed class FlowchartRendererTests
 
         // Collect all y-values of rect elements (node bodies) using attribute-order-independent pattern.
         // RegexOptions.Singleline handles SVG tags that may span multiple lines.
-        var yValues = Regex.Matches(result, """<rect\b(?=[^>]*\brx="4")[^>]*>""", RegexOptions.Singleline)
+        var yValues = NodeRectRegex().Matches(result)
             .Select(m =>
             {
-                var ym = Regex.Match(m.Value, """
-                                              \by="([\d.]+)"
-                                              """, RegexOptions.Singleline);
+                var ym = YAttributeRegex().Match(m.Value);
                 return ym.Success ? double.Parse(ym.Groups[1].Value, CultureInfo.InvariantCulture) : -1;
             })
             .ToList();
@@ -474,25 +466,23 @@ public sealed class FlowchartRendererTests
 
         // Collect all node rects (identified by rx="4") using attribute-order-independent patterns.
         // RegexOptions.Singleline handles SVG tags that may span multiple lines.
-        var allRects = Regex.Matches(result, """<rect\b(?=[^>]*\brx="4")[^>]*>""", RegexOptions.Singleline)
+        var allRects = NodeRectRegex().Matches(result)
             .Select(m =>
             {
-                double Attr(string name)
+                double Attr(Regex regex)
                 {
-                    var am = Regex.Match(m.Value, $"""
-                                                   \b{name}="([\d.]+)"
-                                                   """, RegexOptions.Singleline);
+                    var am = regex.Match(m.Value);
                     return am.Success ? double.Parse(am.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
                 }
-                return (x: Attr("x"), y: Attr("y"), w: Attr("width"));
+                return (x: Attr(XAttributeRegex()), y: Attr(YAttributeRegex()), w: Attr(WidthAttributeRegex()));
             })
             .ToList();
 
         Assert.HasCount(5, allRects, $"Expected 5 node rects, got {allRects.Count}");
 
         // The root node is the one at the smallest y value (layer 0 in TD layout).
-        var rootRect = allRects.OrderBy(r => r.y).First();
-        var rootCx = rootRect.x + rootRect.w / 2;
+        var (rootX, _, rootWidth) = allRects.OrderBy(r => r.y).First();
+        var rootCx = rootX + rootWidth / 2;
 
         // Leaf nodes (layer 1, larger y) – compute their collective centre.
         var leafRects = allRects.OrderBy(r => r.y).Skip(1).ToList();
@@ -740,7 +730,7 @@ public sealed class FlowchartRendererTests
         // correctly stays at layer 0.  XSL and PARAMS skip straight to XSLT (layer 2
         // in the forward pass), so the backward pass moves them to layer 1.
         Dictionary<string, double> xPositions = [];
-        foreach (Match m in Regex.Matches(result, """<text x="([\d.]+)"[^>]*>([^<]+)</text>"""))
+        foreach (Match m in TextPositionRegex().Matches(result))
         {
             var label = m.Groups[2].Value.Trim();
             var x = double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -788,7 +778,7 @@ public sealed class FlowchartRendererTests
         Assert.Contains("<svg", result);
 
         Dictionary<string, double> xPos = [];
-        foreach (Match m in Regex.Matches(result, """<text x="([\d.]+)"[^>]*>([^<]+)</text>"""))
+        foreach (Match m in TextPositionRegex().Matches(result))
         {
             var label = m.Groups[2].Value.Trim();
             var x = double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -830,9 +820,7 @@ public sealed class FlowchartRendererTests
         // A must be aligned to B's Y center (single-node alignment pass).
         // The edge A→B should be nearly horizontal: |A.centerY - B.centerY| < NodeSpacing.
         // We verify this by checking the path endpoints in the SVG.
-        var paths = Regex.Matches(result, """
-                                          <path d="M([\d.]+),([\d.]+) C[\d.,]+ ([\d.]+),([\d.]+)"
-                                          """);
+        var paths = PathCoordinatesRegex().Matches(result);
         foreach (Match p in paths)
         {
             var y1 = double.Parse(p.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -840,12 +828,37 @@ public sealed class FlowchartRendererTests
             // No single straight edge should have a Y difference greater than 60 % of
             // the chart height — a large difference would indicate a steep diagonal.
             var svgHeight = double.Parse(
-                Regex.Match(result, """
-                                    height="([\d.]+)"
-                                    """).Groups[1].Value,
+                HeightRegex().Match(result).Groups[1].Value,
                 System.Globalization.CultureInfo.InvariantCulture);
             Assert.IsLessThan(svgHeight * 0.6, Math.Abs(y1 - y2),
                 $"Edge from y={y1} to y={y2} is too steep relative to chart height {svgHeight}.");
         }
     }
+
+    [GeneratedRegex(@"<rect\b(?=[^>]*stroke-dasharray=""6 3"")[^>]*\by=""(-?[\d.]+)""", RegexOptions.Singleline)]
+    private static partial Regex SubgraphYRegex();
+
+    [GeneratedRegex(@"<rect[^>]+rx=""4""")]
+    private static partial Regex RoundedRectRegex();
+
+    [GeneratedRegex(@"<rect\b(?=[^>]*\brx=""4"")[^>]*>", RegexOptions.Singleline)]
+    private static partial Regex NodeRectRegex();
+
+    [GeneratedRegex(@"\by=""([\d.]+)""", RegexOptions.Singleline)]
+    private static partial Regex YAttributeRegex();
+
+    [GeneratedRegex(@"<text x=""([\d.]+)""[^>]*>([^<]+)</text>")]
+    private static partial Regex TextPositionRegex();
+
+    [GeneratedRegex(@"<path d=""M([\d.]+),([\d.]+) C[\d.,]+ ([\d.]+),([\d.]+)""")]
+    private static partial Regex PathCoordinatesRegex();
+
+    [GeneratedRegex(@"height=""([\d.]+)""")]
+    private static partial Regex HeightRegex();
+
+    [GeneratedRegex(@"\bx=""([\d.]+)""", RegexOptions.Singleline)]
+    private static partial Regex XAttributeRegex();
+
+    [GeneratedRegex(@"\bwidth=""([\d.]+)""", RegexOptions.Singleline)]
+    private static partial Regex WidthAttributeRegex();
 }

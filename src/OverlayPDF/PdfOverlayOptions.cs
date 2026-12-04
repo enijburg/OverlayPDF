@@ -1,38 +1,42 @@
 namespace OverlayPDF;
 
+/// <summary>Configuration for stationery templates, document margins, fonts and page numbers.</summary>
 public record PdfOverlayOptions
 {
+    /// <summary>Directory containing the configured stationery templates.</summary>
     public required string TemplateDirectory { get; set; }
+    /// <summary>PDF template for the first page.</summary>
     public required string FirstPageTemplate { get; set; }
+    /// <summary>PDF template for subsequent pages.</summary>
     public required string ContinuationPageTemplate { get; set; }
 
-    // Top margin (in points) to apply to first page so content is pushed down below headers
+    /// <summary>Top margin (in points) to apply to first page so content is pushed down below headers.</summary>
     public float FirstPageTopMarginPoints { get; set; } = 0f;
 
-    // Bottom margin (in points) to reserve on first page so content does not touch footer
+    /// <summary>Bottom margin (in points) to reserve on first page so content does not touch footer.</summary>
     public float FirstPageBottomMarginPoints { get; set; } = 0f;
 
-    // Top margin (in points) to apply to continuation pages so content is pushed down below headers
+    /// <summary>Top margin (in points) to apply to continuation pages so content is pushed down below headers.</summary>
     public float ContinuationTopMarginPoints { get; set; } = 72f;
 
-    // Bottom margin (in points) to reserve on continuation pages so content does not touch footer
+    /// <summary>Bottom margin (in points) to reserve on continuation pages so content does not touch footer.</summary>
     public float ContinuationBottomMarginPoints { get; set; } = 36f;
 
-    // Left margin (in points) to apply to all pages so content has space from the left edge
+    /// <summary>Left margin (in points) to apply to all pages so content has space from the left edge.</summary>
     public float LeftMarginPoints { get; set; } = 60f;
 
-    // Right margin (in points) to apply to all pages so content has space from the right edge
+    /// <summary>Right margin (in points) to apply to all pages so content has space from the right edge.</summary>
     public float RightMarginPoints { get; set; } = 60f;
 
-    // Optional directory with font files (TTF/OTF). If provided, these will be registered for pdfHTML.
+    /// <summary>Optional directory with font files (TTF/OTF). If provided, these will be registered for pdfHTML.</summary>
     public string? FontsDirectory { get; set; }
 
-    // Default CSS font-family to use when rendering HTML (e.g. "Poppins, sans-serif").
+    /// <summary>Default CSS font-family to use when rendering HTML (e.g. "Poppins, sans-serif").</summary>
     public required string DefaultFontFamily { get; set; }
 
-    // When true, a page number is printed at the bottom of every page except the first.
+    /// <summary>When true, a page number is printed at the bottom of every page except the first.</summary>
     public bool AddPageNumbers { get; set; } = false;
 
-    // Controls the horizontal alignment of the page number (Left, Center, Right). Default is Center.
+    /// <summary>Controls the horizontal alignment of the page number (Left, Center, Right). Default is Center.</summary>
     public PageNumberAlignment PageNumberAlignment { get; set; } = PageNumberAlignment.Center;
 }
