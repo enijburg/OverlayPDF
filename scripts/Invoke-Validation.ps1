@@ -5,6 +5,7 @@ param(
     [switch] $ApplyFormat,
     [switch] $IncludePublish,
     [switch] $IncludeWsl,
+    [switch] $IncludeVisualRegression,
     [ValidateNotNullOrEmpty()][string] $WslDistribution = 'Ubuntu-24.04',
     [string] $WslRepositoryPath,
     # Retained for compatibility with existing invocations. Coverage is always enabled.
@@ -50,12 +51,19 @@ Add-Step 'test' 'dotnet' $testArguments
 if ($IncludePublish) {
     Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
 }
+if ($IncludeVisualRegression) {
+    $python = if ($IsWindows) { 'python' } else { 'python3' }
+    Add-Step 'visual-harness' $python @('-m', 'unittest', 'discover', '-s', (Join-Path $PSScriptRoot 'visual-regression'), '-p', 'test_*.py', '-v')
+    Add-Step 'visual-regression' $python @((Join-Path $PSScriptRoot 'visual-regression/verify.py'),
+        '--configuration', $Configuration, '--output', (Join-Path $logRoot 'visual-regression'))
+}
 if ($IncludeWsl) {
     $invariant = [Globalization.CultureInfo]::InvariantCulture
     $wslArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Invoke-WslTests.ps1'),
         '-Distribution', $WslDistribution, '-Configuration', $Configuration,
         '-MinimumLineCoverage', $MinimumLineCoverage.ToString($invariant),
         '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant))
+    if ($IncludeVisualRegression) { $wslArguments += '-IncludeVisualRegression' }
     if (-not [string]::IsNullOrWhiteSpace($WslRepositoryPath)) {
         $wslArguments += @('-RepositoryPath', $WslRepositoryPath)
     }
@@ -118,6 +126,9 @@ try {
                 throw 'Vulnerability findings require review.'
             }
             if ($code -ne 0) { throw "Exit code $code" }
+            if ($step.Name -eq 'visual-regression') {
+                Write-Host "Visual report: $(Join-Path $logRoot 'visual-regression/index.html')"
+            }
             Write-Host "[$index/$($steps.Count)] $($step.Name) + PASSED $($watch.Elapsed.ToString('hh\:mm\:ss'))"
         } catch {
             $failed = $true

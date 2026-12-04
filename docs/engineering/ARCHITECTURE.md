@@ -92,6 +92,10 @@ Features own their handler tests, infrastructure adapter regressions and feature
 
 The test project retains its assembly identity, package references, test runner and coverage settings. Moving tests changes fully qualified test names; update external test filters accordingly. The existing behavioral test methods and data rows are retained.
 
+## Visual regression boundary
+
+Visual comparisons are black-box CLI tests outside the production assemblies and the existing MSTest coverage suite. The standalone Python/Poppler harness under `scripts/visual-regression/` renders fixed synthetic fixtures against a pinned reference revision and the candidate on the same host. It retains per-page images and a machine-readable report. The optional validation step can also run inside the isolated WSL checkout, with reports copied back by the existing wrapper. The harness adds no production references, test project, or coverage exclusions. See [visual regression workflow](VISUAL_REGRESSION.md).
+
 ## Validation
 
 Roslyn/project-file guard tests enforce project ownership, dependency direction, central packages, renderer library ownership and the existing no-null-forgiving rule. Tests exercise the use-case handlers with in-memory recording ports, independent of iText. The existing PDF integration and CLI regression tests are retained. Coverage collection includes all production assemblies and preserves the 95% line / 90% branch thresholds and the narrowly scoped generated-regex source filter.
