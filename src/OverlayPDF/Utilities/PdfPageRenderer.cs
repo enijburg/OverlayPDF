@@ -17,6 +17,10 @@ internal static class PdfPageRenderer
     /// <summary>
     /// Draws a page number at the bottom of <paramref name="page"/> using the specified alignment.
     /// </summary>
+    /// <param name="pdfDoc">The PDF document.</param>
+    /// <param name="page">The PDF page on which to draw the page number.</param>
+    /// <param name="pageNumber">The page number to draw.</param>
+    /// <param name="alignment">The alignment of the page number.</param>
     /// <param name="leftMargin">Left margin in points, used when <paramref name="alignment"/> is <see cref="PageNumberAlignment.Left"/>.</param>
     /// <param name="rightMargin">Right margin in points, used when <paramref name="alignment"/> is <see cref="PageNumberAlignment.Right"/>.</param>
     internal static void AddPageNumber(PdfDocument pdfDoc, PdfPage page, int pageNumber,

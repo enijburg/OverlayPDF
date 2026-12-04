@@ -1,7 +1,6 @@
 using iText.Forms;
 using iText.Html2pdf;
 using iText.Kernel.Pdf;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
 
 namespace OverlayPDF.Tests;
@@ -137,25 +136,27 @@ public sealed class SignatureBlockRendererTests
     /// </summary>
     private static string GetTestSignatureBlockHtml()
     {
-        var markdown = @"
-## Approval Signatures
+        var markdown = """
 
-| Field | Project Manager | Director |
-|-------|----------------|----------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-| **Date** | ... | ... |
+                       ## Approval Signatures
 
----
+                       | Field | Project Manager | Director |
+                       |-------|----------------|----------|
+                       | **Name** | ... | ... |
+                       | **Signature** | ... | ... |
+                       | **Date** | ... | ... |
 
-## Client Signatures
+                       ---
 
-| Field | Client Representative | Witness |
-|-------|----------------------|---------|
-| **Name** | John Smith | ... |
-| **Signature** | ... | ... |
-| **Date** | 2025-01-15 | ... |
-";
+                       ## Client Signatures
+
+                       | Field | Client Representative | Witness |
+                       |-------|----------------------|---------|
+                       | **Name** | John Smith | ... |
+                       | **Signature** | ... | ... |
+                       | **Date** | 2025-01-15 | ... |
+
+                       """;
 
         var renderer = new SignatureBlockRenderer();
         return renderer.ProcessSignatureBlock(markdown);
@@ -165,25 +166,27 @@ public sealed class SignatureBlockRendererTests
     public void ProcessSignatureBlock_WithEmptyHeaderPlaceholders_Success()
     {
         // Arrange
-        var markdown = @"
-## Approval Signatures
+        var markdown = """
 
-|               | Project Manager  | Director |
-|---------------|------------------|----------|
-| **Name**      |                  |          |
-| **Signature** |                  |          |
-| **Date**      |                  |          |
+                       ## Approval Signatures
 
----
+                       |               | Project Manager  | Director |
+                       |---------------|------------------|----------|
+                       | **Name**      |                  |          |
+                       | **Signature** |                  |          |
+                       | **Date**      |                  |          |
 
-## Client Signatures
+                       ---
 
-|               | Client Representative | Witness |
-|---------------|-----------------------|---------|
-| **Name**      | John Smith            |         |
-| **Signature** |                       |         |
-| **Date**      | 2025-01-15            |         |
-";
+                       ## Client Signatures
+
+                       |               | Client Representative | Witness |
+                       |---------------|-----------------------|---------|
+                       | **Name**      | John Smith            |         |
+                       | **Signature** |                       |         |
+                       | **Date**      | 2025-01-15            |         |
+
+                       """;
         var renderer = new SignatureBlockRenderer();
 
         // Act

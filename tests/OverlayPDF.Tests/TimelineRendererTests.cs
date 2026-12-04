@@ -1,4 +1,3 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
 
 namespace OverlayPDF.Tests;
@@ -40,12 +39,14 @@ public sealed class TimelineRendererTests
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-title Project Timeline
-section Planning
-    Task 1 :task1, 2025-01-01, 5d
-    Task 2 :task2, 2025-01-06, 3d
-";
+        var timeline = """
+
+                       title Project Timeline
+                       section Planning
+                           Task 1 :task1, 2025-01-01, 5d
+                           Task 2 :task2, 2025-01-06, 3d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -65,15 +66,17 @@ section Planning
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-title Multi-Section Timeline
-section Phase 1
-    Task A :a, 2025-01-01, 2d
-section Phase 2
-    Task B :b, 2025-01-03, 3d
-section Phase 3
-    Task C :c, 2025-01-06, 1d
-";
+        var timeline = """
+
+                       title Multi-Section Timeline
+                       section Phase 1
+                           Task A :a, 2025-01-01, 2d
+                       section Phase 2
+                           Task B :b, 2025-01-03, 3d
+                       section Phase 3
+                           Task C :c, 2025-01-06, 1d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -92,11 +95,13 @@ section Phase 3
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Milestones
-    Milestone 1 :m1, 2025-01-01, m
-    Milestone 2 :milestone1, 2025-01-05, milestone
-";
+        var timeline = """
+
+                       section Milestones
+                           Milestone 1 :m1, 2025-01-01, m
+                           Milestone 2 :milestone1, 2025-01-05, milestone
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -113,12 +118,14 @@ section Milestones
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Various Date Formats
-    Task 1 :t1, 2025-01-01, 1d
-    Task 2 :t2, 2025-1-5, 2d
-    Task 3 :t3, 2025/01/10, 1d
-";
+        var timeline = """
+
+                       section Various Date Formats
+                           Task 1 :t1, 2025-01-01, 1d
+                           Task 2 :t2, 2025-1-5, 2d
+                           Task 3 :t3, 2025/01/10, 1d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -135,11 +142,13 @@ section Various Date Formats
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Short Tasks
-    Quick Task :qt1, 2025-01-01, 6h
-    Regular Task :rt1, 2025-01-01, 2d
-";
+        var timeline = """
+
+                       section Short Tasks
+                           Quick Task :qt1, 2025-01-01, 6h
+                           Regular Task :rt1, 2025-01-01, 2d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -156,11 +165,13 @@ section Short Tasks
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Precise Durations
-    Task 1 :t1, 2025-01-01, 1.5d
-    Task 2 :t2, 2025-01-03, 2.25d
-";
+        var timeline = """
+
+                       section Precise Durations
+                           Task 1 :t1, 2025-01-01, 1.5d
+                           Task 2 :t2, 2025-01-03, 2.25d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -176,10 +187,12 @@ section Precise Durations
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Work
-    Task :t1, 2025-01-01, 1d
-";
+        var timeline = """
+
+                       section Work
+                           Task :t1, 2025-01-01, 1d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -195,12 +208,14 @@ section Work
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-dateFormat YYYY-MM-DD
-title Timeline with Format
-section Tasks
-    Task 1 :t1, 2025-01-01, 2d
-";
+        var timeline = """
+
+                       dateFormat YYYY-MM-DD
+                       title Timeline with Format
+                       section Tasks
+                           Task 1 :t1, 2025-01-01, 2d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -216,11 +231,13 @@ section Tasks
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-axisFormat %m-%d
-section Tasks
-    Task 1 :t1, 2025-01-01, 2d
-";
+        var timeline = """
+
+                       axisFormat %m-%d
+                       section Tasks
+                           Task 1 :t1, 2025-01-01, 2d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -235,11 +252,13 @@ section Tasks
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Long Project
-    Phase 1 :p1, 2025-01-01, 30d
-    Phase 2 :p2, 2025-02-01, 45d
-";
+        var timeline = """
+
+                       section Long Project
+                           Phase 1 :p1, 2025-01-01, 30d
+                           Phase 2 :p2, 2025-02-01, 45d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -256,12 +275,14 @@ section Long Project
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Parallel Work
-    Task A :a, 2025-01-01, 5d
-    Task B :b, 2025-01-02, 4d
-    Task C :c, 2025-01-03, 3d
-";
+        var timeline = """
+
+                       section Parallel Work
+                           Task A :a, 2025-01-01, 5d
+                           Task B :b, 2025-01-02, 4d
+                           Task C :c, 2025-01-03, 3d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -278,11 +299,13 @@ section Parallel Work
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Special Characters
-    Task with <angle> brackets :t1, 2025-01-01, 1d
-    Task with & ampersand :t2, 2025-01-02, 1d
-";
+        var timeline = """
+
+                       section Special Characters
+                           Task with <angle> brackets :t1, 2025-01-01, 1d
+                           Task with & ampersand :t2, 2025-01-02, 1d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -298,10 +321,12 @@ section Special Characters
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-title Empty Timeline
-section Empty Section
-";
+        var timeline = """
+
+                       title Empty Timeline
+                       section Empty Section
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -315,12 +340,14 @@ section Empty Section
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Mixed
-    Valid Task :t1, 2025-01-01, 2d
-    Invalid Task Without Colon
-    Another Valid :t2, 2025-01-03, 1d
-";
+        var timeline = """
+
+                       section Mixed
+                           Valid Task :t1, 2025-01-01, 2d
+                           Invalid Task Without Colon
+                           Another Valid :t2, 2025-01-03, 1d
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -336,10 +363,12 @@ section Mixed
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-section Default Duration
-    Task :t1, 2025-01-01
-";
+        var timeline = """
+
+                       section Default Duration
+                           Task :t1, 2025-01-01
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);
@@ -355,21 +384,23 @@ section Default Duration
     {
         // Arrange
         var renderer = new TimelineRenderer();
-        var timeline = @"
-title Software Development Project
-section Planning
-    Requirements Analysis :req, 2025-01-01, 5d
-    Design Phase :design, 2025-01-06, 7d
-    Design Review :milestone1, 2025-01-13, m
-section Development
-    Backend Development :backend, 2025-01-14, 14d
-    Frontend Development :frontend, 2025-01-20, 12d
-    Integration :integration, 2025-02-01, 5d
-section Testing
-    Unit Testing :unittest, 2025-02-03, 4d
-    System Testing :systest, 2025-02-07, 6d
-    Release :milestone2, 2025-02-13, milestone
-";
+        var timeline = """
+
+                       title Software Development Project
+                       section Planning
+                           Requirements Analysis :req, 2025-01-01, 5d
+                           Design Phase :design, 2025-01-06, 7d
+                           Design Review :milestone1, 2025-01-13, m
+                       section Development
+                           Backend Development :backend, 2025-01-14, 14d
+                           Frontend Development :frontend, 2025-01-20, 12d
+                           Integration :integration, 2025-02-01, 5d
+                       section Testing
+                           Unit Testing :unittest, 2025-02-03, 4d
+                           System Testing :systest, 2025-02-07, 6d
+                           Release :milestone2, 2025-02-13, milestone
+
+                       """;
 
         // Act
         var result = renderer.GenerateTimelineSvg(timeline);

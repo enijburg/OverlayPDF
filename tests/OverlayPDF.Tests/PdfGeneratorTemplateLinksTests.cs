@@ -3,7 +3,6 @@ using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Annot;
 using iText.Kernel.Pdf.Navigation;
 using Microsoft.Extensions.Options;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
 using Path = System.IO.Path;
 

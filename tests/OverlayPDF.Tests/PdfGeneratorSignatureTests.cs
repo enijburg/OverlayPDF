@@ -2,7 +2,6 @@ using iText.Forms;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using Microsoft.Extensions.Options;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
 using Path = System.IO.Path;
 
@@ -21,34 +20,36 @@ public sealed class PdfGeneratorSignatureTests
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_signatures_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_signatures_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Test Document
+        var markdownContent = """
+                              # Test Document
 
-## Introduction
-This document contains signature blocks.
+                              ## Introduction
+                              This document contains signature blocks.
 
-```signatures
-## Approval Signatures
+                              ```signatures
+                              ## Approval Signatures
 
-| Field | Project Manager | Director |
-|-------|----------------|----------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-| **Date** | ... | ... |
+                              | Field | Project Manager | Director |
+                              |-------|----------------|----------|
+                              | **Name** | ... | ... |
+                              | **Signature** | ... | ... |
+                              | **Date** | ... | ... |
 
----
+                              ---
 
-## Client Signatures
+                              ## Client Signatures
 
-| Field | Client Representative | Witness |
-|-------|----------------------|---------|
-| **Name** | John Smith | ... |
-| **Signature** | ... | ... |
-| **Date** | [Date] | ... |
-```
+                              | Field | Client Representative | Witness |
+                              |-------|----------------------|---------|
+                              | **Name** | John Smith | ... |
+                              | **Signature** | ... | ... |
+                              | **Date** | [Date] | ... |
+                              ```
 
-## Conclusion
-Document ends here.
-";
+                              ## Conclusion
+                              Document ends here.
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -106,28 +107,30 @@ Document ends here.
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_multiple_sigs_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_multiple_sigs_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Multi-Signature Document
+        var markdownContent = """
+                              # Multi-Signature Document
 
-```signatures
-## Internal Approval
+                              ```signatures
+                              ## Internal Approval
 
-| Field | Manager | Executive |
-|-------|---------|-----------|
-| **Name** | ... | ... |
-| **Date** | ... | ... |
-```
+                              | Field | Manager | Executive |
+                              |-------|---------|-----------|
+                              | **Name** | ... | ... |
+                              | **Date** | ... | ... |
+                              ```
 
-Some content between signature blocks.
+                              Some content between signature blocks.
 
-```signatures
-## External Approval
+                              ```signatures
+                              ## External Approval
 
-| Field | Partner | Auditor |
-|-------|---------|---------|
-| **Name** | ... | ... |
-| **Signature** | ... | ... |
-```
-";
+                              | Field | Partner | Auditor |
+                              |-------|---------|---------|
+                              | **Name** | ... | ... |
+                              | **Signature** | ... | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -186,19 +189,21 @@ Some content between signature blocks.
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_fill_sigs_output_{Guid.NewGuid()}.pdf");
         var filledPdfPath = Path.Combine(Path.GetTempPath(), $"test_fill_sigs_filled_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Fillable Signature Document
+        var markdownContent = """
+                              # Fillable Signature Document
 
-```signatures
-## Approvals
+                              ```signatures
+                              ## Approvals
 
-| Field | Approver |
-|-------|----------|
-| **Name** | ... |
-| **Title** | ... |
-| **Signature** | ... |
-| **Date** | ... |
-```
-";
+                              | Field | Approver |
+                              |-------|----------|
+                              | **Name** | ... |
+                              | **Title** | ... |
+                              | **Signature** | ... |
+                              | **Date** | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -259,18 +264,20 @@ Some content between signature blocks.
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_prefilled_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_prefilled_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Mixed Signature Document
+        var markdownContent = """
+                              # Mixed Signature Document
 
-```signatures
-## Review
+                              ```signatures
+                              ## Review
 
-| Field | Reviewer | Manager |
-|-------|----------|---------|
-| **Name** | Alice Smith | ... |
-| **Status** | Approved | ... |
-| **Date** | 2025-01-15 | ... |
-```
-";
+                              | Field | Reviewer | Manager |
+                              |-------|----------|---------|
+                              | **Name** | Alice Smith | ... |
+                              | **Status** | Approved | ... |
+                              | **Date** | 2025-01-15 | ... |
+                              ```
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
@@ -319,14 +326,16 @@ Some content between signature blocks.
         var markdownPath = Path.Combine(Path.GetTempPath(), $"test_no_sigs_{Guid.NewGuid()}.md");
         var outputPdfPath = Path.Combine(Path.GetTempPath(), $"test_no_sigs_output_{Guid.NewGuid()}.pdf");
 
-        var markdownContent = @"# Regular Document
+        var markdownContent = """
+                              # Regular Document
 
-## Section 1
-This is a regular markdown document without any signature blocks.
+                              ## Section 1
+                              This is a regular markdown document without any signature blocks.
 
-## Section 2
-Just normal content here.
-";
+                              ## Section 2
+                              Just normal content here.
+
+                              """;
 
         File.WriteAllText(markdownPath, markdownContent);
 
