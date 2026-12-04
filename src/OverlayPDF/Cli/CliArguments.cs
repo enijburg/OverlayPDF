@@ -1,6 +1,8 @@
+using OverlayPDF.Domain;
+
 namespace OverlayPDF.Cli;
 
-internal sealed record CliArguments(string InputPath, string? TemplateName, bool NoTemplate)
+internal sealed record CliArguments(DocumentInput Input, string? TemplateName, bool NoTemplate)
 {
     internal static CliArguments Parse(string[] args)
     {
@@ -57,14 +59,10 @@ internal sealed record CliArguments(string InputPath, string? TemplateName, bool
         if (template is not null && noTemplate)
             throw new ArgumentException("--template and --no-template cannot be combined.");
 
-        var path = Path.GetFullPath(input);
-        var extension = Path.GetExtension(path);
-        if (!extension.Equals(".md", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Only .md and .pdf inputs are supported.");
-        if (noTemplate && !extension.Equals(".md", StringComparison.OrdinalIgnoreCase))
+        var document = DocumentInput.Create(input);
+        if (noTemplate && document.Kind != DocumentKind.Markdown)
             throw new ArgumentException("--no-template is supported only for Markdown inputs.");
 
-        return new(path, template, noTemplate);
+        return new(document, template, noTemplate);
     }
 }

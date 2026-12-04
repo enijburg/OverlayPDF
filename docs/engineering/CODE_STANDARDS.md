@@ -10,13 +10,36 @@ For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -Sk
 
 ## Rules
 
-Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860, CA1848, CA1873 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
 
 XML documentation generation is enabled for both projects so IDE0005 also runs during compilation. Production API documentation remains subject to CS1591. The test project explicitly exempts CS1591 only, since test methods describe behavior through their names and do not form a published API. All other compiler and analyzer diagnostics remain subject to the existing quality rules.
 
-The project boundary and source syntax guards enforce the two-project structure, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
+The project boundary and source syntax guards enforce the four production assemblies and test assembly, the reviewed dependency graph, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. Domain and Application reference no third-party packages; CLI code must not use iText or Markdig. See [architecture](ARCHITECTURE.md). The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
 
 PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
+
+## Test organization
+
+Follow the test vertical slices documented in [architecture](ARCHITECTURE.md). Keep a single native MSTest test assembly, with feature-owned tests under `Features/<Slice>/` and pure handler tests in `Application/` within their slice. Place shared infrastructure, domain, CLI and architecture tests in their explicit owning areas. Do not create root-level test classes, cross-slice test dependencies or broad shared fixtures that obscure ownership. Preserve every existing behavioral test and data row when moving tests. Ownership and namespace checks are mandatory.
+
+## Structured logging
+
+Use the source-generated `LoggerMessageAttribute` pattern already adopted in `PdfMerger` for all application `ILogger` calls. Declare the containing class partial and define private partial log methods with compile-time message templates, explicit levels and strongly typed arguments. Retain the injected logger; the .NET logging source generator uses the primary-constructor logger. For exceptions, use an `Exception` parameter rather than embedding exception text in a template. Do not use the allocating `LoggerExtensions.LogDebug/LogInformation/LogWarning/LogError` pattern, interpolated message templates or manual string formatting.
+
+```csharp
+public partial class Renderer(ILogger<Renderer> logger)
+{
+    public void RenderPage(int page)
+    {
+        LogPageRendered(page);
+    }
+
+    [LoggerMessage(LogLevel.Information, "Rendered page {Page}")]
+    partial void LogPageRendered(int page);
+}
+```
+
+The generated method checks whether the level is enabled before writing a message, avoids params-array allocations and avoids boxing supported value-type parameters. **CA1848 and CA1873 are errors**. The generated method cannot prevent expensive work in arguments evaluated before the method is entered; for expensive calls, formatting, enumeration or serialization used only for logging, use an explicit `logger.IsEnabled(level)` guard before evaluating those arguments. Do not add blanket suppressions or set `SkipEnabledCheck` merely to silence a diagnostic. Preserve message templates, severities and exception propagation during refactoring. CLI usage/errors written directly to the console and the low-level best-effort filesystem Trace fallback are separate from ILogger messages.
 
 ## JSON dependencies
 
@@ -32,4 +55,4 @@ On Windows, `pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl` a
 
 ## Coverage scope
 
-The production assembly is measured using native MTP coverage. Only the SDK-generated `obj/**/RegexGenerator.g.cs` source is excluded from coverage via the collector's source filter. Do not exclude authored methods, compiler-generated closures, async state machines or entire renderer types. Regex behavior must still be exercised through the application's public behavior. The pre-filter report measured 80.49% lines and 71.89% branches; the equivalent authored-source baseline was 89.21% lines (1174/1316) and 80.31% branches (734/914). The Windows Release validation on 2026-12-04 passed 173 tests with 95.67% line and 90.59% branch coverage; publication and explicit 95%/90% thresholds also passed. All default validation runs now collect coverage and enforce minimum floors of 95% lines and 90% branches, including the optional pre-commit hook. Explicit threshold parameters may raise but never lower these floors. Missing coverage reports or branch metrics fail validation. `-IncludeCoverage` is retained for compatibility but is no longer required.
+All four production assemblies are measured using native MTP coverage, with an explicit module allowlist and mandatory presence checks for every production assembly. Coverage floors apply to the combined line and branch counts. Splitting projects must not silently drop code from coverage. Only the SDK-generated `obj/**/RegexGenerator.g.cs` source is excluded from coverage via the collector's source filter. Do not exclude authored methods, compiler-generated closures, async state machines or entire renderer types. Regex behavior must still be exercised through the application's public behavior. The pre-filter report measured 80.49% lines and 71.89% branches; the equivalent authored-source baseline was 89.21% lines (1174/1316) and 80.31% branches (734/914). The pre-architecture Windows Release validation on 2026-12-04 passed 173 tests with 95.67% line and 90.59% branch coverage; publication and explicit 95%/90% thresholds also passed. All default validation runs now collect coverage and enforce minimum floors of 95% lines and 90% branches, including the optional pre-commit hook. Explicit threshold parameters may raise but never lower these floors. Missing coverage reports or branch metrics fail validation. `-IncludeCoverage` is retained for compatibility but is no longer required.

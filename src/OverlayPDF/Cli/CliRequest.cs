@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Configuration;
+using OverlayPDF.Domain;
 
 namespace OverlayPDF.Cli;
 
 internal sealed record CliRequest(
-    string InputPath,
-    string OutputPath,
+    DocumentInput Input,
+    PdfOutput Output,
     PdfOverlayOptions Options,
-    string? FirstTemplatePath,
-    string? ContinuationTemplatePath)
+    StationeryTemplates? Stationery)
 {
     internal static CliRequest Resolve(CliArguments arguments, IConfiguration configuration)
     {
@@ -28,13 +28,9 @@ internal sealed record CliRequest(
         if (!arguments.NoTemplate && templateName.Equals("no_template", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Use --no-template to select template-free Markdown rendering.");
 
-        // Configuration names also form the output suffix; they must never be paths.
-        if (templateName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            templateName.Contains('/') || templateName.Contains('\\') || templateName.Contains(':') ||
-            templateName is "." or "..")
-            throw new InvalidOperationException("Template names must be safe file-name components.");
+        var name = TemplateName.Create(templateName);
 
-        var section = root.GetSection(templateName);
+        var section = root.GetSection(name.Value);
         if (!arguments.NoTemplate && !section.Exists())
             throw new InvalidOperationException($"Unknown template '{templateName}'.");
 
@@ -55,8 +51,7 @@ internal sealed record CliRequest(
         }
 
         options.Validate();
-        string? first = null;
-        string? continuation = null;
+        StationeryTemplates? stationery = null;
         if (!arguments.NoTemplate)
         {
             if (string.IsNullOrWhiteSpace(options.TemplateDirectory) ||
@@ -64,15 +59,17 @@ internal sealed record CliRequest(
                 string.IsNullOrWhiteSpace(options.ContinuationPageTemplate))
                 throw new InvalidOperationException("Template directory and both template files are required.");
 
-            first = Path.GetFullPath(Path.Combine(options.TemplateDirectory, options.FirstPageTemplate));
-            continuation = Path.GetFullPath(Path.Combine(options.TemplateDirectory, options.ContinuationPageTemplate));
-            if (!File.Exists(first) || !File.Exists(continuation))
-                throw new InvalidOperationException($"Template files do not exist: '{first}' and '{continuation}'.");
+            var first = DocumentPath.Create(Path.Combine(options.TemplateDirectory, options.FirstPageTemplate));
+            var continuation = DocumentPath.Create(Path.Combine(options.TemplateDirectory, options.ContinuationPageTemplate));
+            if (!File.Exists(first.Value) || !File.Exists(continuation.Value))
+                throw new InvalidOperationException($"Template files do not exist: '{first.Value}' and '{continuation.Value}'.");
+
+            stationery = new(first, continuation);
         }
 
-        var suffix = arguments.NoTemplate ? "no-template" : templateName.ToLowerInvariant();
-        var directory = Path.GetDirectoryName(arguments.InputPath) ?? Directory.GetCurrentDirectory();
-        var output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(arguments.InputPath)}_{suffix}.pdf");
-        return new(arguments.InputPath, output, options, first, continuation);
+        var suffix = arguments.NoTemplate ? "no-template" : name.Value.ToLowerInvariant();
+        var directory = Path.GetDirectoryName(arguments.Input.Path.Value) ?? Directory.GetCurrentDirectory();
+        var output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(arguments.Input.Path.Value)}_{suffix}.pdf");
+        return new(arguments.Input, PdfOutput.Create(output), options, stationery);
     }
 }

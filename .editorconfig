@@ -85,6 +85,10 @@ dotnet_diagnostic.IDE0306.severity = error
 # Prefer constant-time collection properties where they are available.
 dotnet_diagnostic.CA1860.severity = error
 
+# Require source-generated logging and avoid eager evaluation of disabled log arguments.
+dotnet_diagnostic.CA1848.severity = error
+dotnet_diagnostic.CA1873.severity = error
+
 # Reject unnecessary using directives.
 dotnet_diagnostic.IDE0005.severity = error
 

@@ -4,6 +4,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
+using OverlayPDF.Application.GenerateMarkdownPdf;
+using OverlayPDF.Application.StampExistingPdf;
 using OverlayPDF.Markdown;
 using OverlayPDF.Utilities;
 
@@ -13,7 +15,7 @@ internal static class CliApplication
 {
     internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null)
     {
-        if (args.Length == 1 && args[0] is "--help" or "-h")
+        if (args is ["--help" or "-h"])
         {
             Console.WriteLine("Usage: OverlayPDF [--template NAME | --no-template] INPUT.md|INPUT.pdf");
             return CliExitCode.Success;
@@ -30,9 +32,9 @@ internal static class CliApplication
             return CliExitCode.InvalidArguments;
         }
 
-        if (!File.Exists(arguments.InputPath))
+        if (!File.Exists(arguments.Input.Path.Value))
         {
-            Console.Error.WriteLine($"Input file not found: {arguments.InputPath}");
+            Console.Error.WriteLine($"Input file not found: {arguments.Input.Path.Value}");
             return CliExitCode.InputUnavailable;
         }
 
@@ -56,8 +58,10 @@ internal static class CliApplication
             builder.Services.AddSingleton(Options.Create(request.Options));
             builder.Services.AddSingleton<MermaidRenderer>();
             builder.Services.AddSingleton<MarkdownProcessor>();
-            builder.Services.AddTransient<PdfGenerator>();
-            builder.Services.AddTransient<PdfMerger>();
+            builder.Services.AddTransient<IMarkdownPdfRenderer, PdfGenerator>();
+            builder.Services.AddTransient<IExistingPdfRenderer, PdfMerger>();
+            builder.Services.AddTransient<GenerateMarkdownPdfHandler>();
+            builder.Services.AddTransient<StampExistingPdfHandler>();
             builder.Services.AddTransient<PdfOverlayService>();
 
             using var host = builder.Build();

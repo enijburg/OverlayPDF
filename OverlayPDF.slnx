@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
+    <Project Path="src/OverlayPDF.Application/OverlayPDF.Application.csproj" />
+    <Project Path="src/OverlayPDF.Infrastructure/OverlayPDF.Infrastructure.csproj" />
     <Project Path="src/OverlayPDF/OverlayPDF.csproj" />
   </Folder>
   <Folder Name="/tests/">
