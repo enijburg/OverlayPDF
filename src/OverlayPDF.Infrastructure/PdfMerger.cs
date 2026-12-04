@@ -13,19 +13,20 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
-    void IExistingPdfRenderer.Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery) =>
-        MergePdfsWithTwoTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value);
+    void IExistingPdfRenderer.Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken) =>
+        MergePdfsWithTwoTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, cancellationToken);
 
     /// <summary>Stamps the first and continuation templates while retaining the source document's page geometry and document structures.</summary>
     public void MergePdfsWithTwoTemplates(string textPdfPath, string outputPdfPath,
-        string firstTemplatePath, string continuationTemplatePath)
+        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, textPdfPath, firstTemplatePath, continuationTemplatePath);
         var margins = _overlayOptions.ValidateLayout();
-        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath, margins));
+        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath, margins, cancellationToken), cancellationToken);
     }
 
-    private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath, PageMargins margins)
+    private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath, PageMargins margins, CancellationToken cancellationToken)
     {
         using var firstTemplate = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplate = new PdfDocument(new PdfReader(continuationTemplatePath));
@@ -33,6 +34,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
         using var writer = new PdfWriter(outputPdfPath);
         using var document = new PdfDocument(reader, writer);
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (reader.IsEncrypted())
             throw new InvalidDataException("Encrypted input PDFs are not supported.");
         if (new SignatureUtil(document).GetSignatureNames().Count > 0 ||
@@ -42,6 +44,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
         var pageCount = document.GetNumberOfPages();
         if (pageCount < 1)
             throw new InvalidDataException("The input PDF must contain at least one page.");
+        cancellationToken.ThrowIfCancellationRequested();
         var firstBackground = PdfStationeryTemplate.Import(firstTemplate, document);
         var continuationBackground = PdfStationeryTemplate.Import(continuationTemplate, document);
 
@@ -51,6 +54,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
 
         for (var i = 1; i <= pageCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var page = document.GetPage(i);
             var geometry = PdfPageGeometry.FromPage(page);
             var background = i == 1 ? firstBackground : continuationBackground;

@@ -13,8 +13,12 @@ namespace OverlayPDF.Cli;
 
 internal static class CliApplication
 {
-    internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null)
+    internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null,
+        CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return CliExitCode.Cancelled;
+
         if (args is ["--help" or "-h"])
         {
             Console.WriteLine("Usage: OverlayPDF [--template NAME | --no-template] INPUT.md|INPUT.pdf");
@@ -40,6 +44,7 @@ internal static class CliApplication
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Do not feed positional file names into the generic host configuration parser.
             // Locate appsettings.json beside the executable, including when launched via drag and drop.
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -55,6 +60,7 @@ internal static class CliApplication
             builder.Logging.AddConsoleFormatter<CustomConsoleFormatter, ConsoleFormatterOptions>();
 
             var request = CliRequest.Resolve(arguments, builder.Configuration);
+            cancellationToken.ThrowIfCancellationRequested();
             builder.Services.AddSingleton(Options.Create(request.Options));
             builder.Services.AddSingleton<MermaidRenderer>();
             builder.Services.AddSingleton<MarkdownProcessor>();
@@ -66,7 +72,11 @@ internal static class CliApplication
 
             using var host = builder.Build();
             // The host is only a composition root. Never start a background worker for a one-shot command.
-            return host.Services.GetRequiredService<PdfOverlayService>().Execute(request);
+            return host.Services.GetRequiredService<PdfOverlayService>().Execute(request, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return CliExitCode.Cancelled;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or FormatException)
         {

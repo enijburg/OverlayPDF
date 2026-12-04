@@ -92,6 +92,10 @@ dotnet_diagnostic.CA1873.severity = error
 # Reject unnecessary using directives.
 dotnet_diagnostic.IDE0005.severity = error
 
+# Cancellation must reach every cancellation-aware downstream operation.
+[src/**/*.cs]
+dotnet_diagnostic.CA2016.severity = error
+
 [tests/**/*.cs]
 # MSTest 4.x: use the unified Assert API and explicit exception semantics.
 dotnet_diagnostic.MSTEST0006.severity = error

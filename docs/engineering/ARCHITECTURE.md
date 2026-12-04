@@ -43,6 +43,18 @@ The Markdown handler chooses standalone rendering or a complete stationery pair.
 
 Configuration binding continues to use the existing PdfOverlayOptions DTO and existing JSON keys. Before rendering, options validate into immutable PageMargins. The iText page geometry adapter maps PDF page metadata to the domain geometry value. File existence, actual PDF validation, resource retrieval, atomic publication and source/output collision checks remain at the appropriate I/O boundary. Paths represent lexical locations, not verified filesystem identities.
 
+## Cooperative cancellation
+
+The console entry point owns a disposable cancellation scope and translates console cancellation events into one CancellationToken. The CLI passes that token to the service, which forwards it to the application command handlers and their rendering ports. Domain values remain independent of cancellation and I/O.
+
+- The handlers check cancellation before calling their rendering ports. They do not check it after the adapter returns successfully: a successful adapter return means that publication has already completed.
+- The infrastructure checks cancellation before rendering, between Markdown special blocks, during heading processing, while reading bounded local resource chunks, and between PDF pages and outline entries. Library calls that do not accept a cancellation token remain synchronous. After pdfHTML conversion, the resource retriever checks cancellation even if pdfHTML swallowed an exception from a resource callback.
+- AtomicPdfOutput checks cancellation before staging, before rendering, after rendering and before the final same-directory rename. A cancellation requested during rendering also takes precedence over a wrapped synchronous-library error, preserving that error as the inner exception. Cancellation raised before publication never overwrites an existing destination. Staging and intermediate PDF cleanup remains best-effort on filesystem failure.
+- The final pre-rename check defines the cooperative commit boundary. A cancellation racing with publication can lose the race to the rename; a successful rename is a successful operation. Do not throw cancellation after publication.
+- CLI exit code 130 is used when cancellation interrupts the operation. The console event handler is unregistered and its token source is disposed on exit. Repeated cancellation requests are safe.
+
+CancellationToken is an optional trailing parameter on public rendering and handler methods and an explicit parameter on rendering ports. Existing ordinary source call sites can omit it, but consumers compiled against the old signatures and custom port implementations must be rebuilt or updated. CA2016 is an error in production source. No additional dependencies, forced thread interruption or background rendering tasks are introduced.
+
 ## Test vertical slices
 
 Keep one native MSTest test project, organized by application feature rather than a flat list of renderer classes.
@@ -84,7 +96,7 @@ The test project retains its assembly identity, package references, test runner 
 
 Roslyn/project-file guard tests enforce project ownership, dependency direction, central packages, renderer library ownership and the existing no-null-forgiving rule. Tests exercise the use-case handlers with in-memory recording ports, independent of iText. The existing PDF integration and CLI regression tests are retained. Coverage collection includes all production assemblies and preserves the 95% line / 90% branch thresholds and the narrowly scoped generated-regex source filter.
 
-The architecture migration does not introduce cooperative cancellation, change the public CLI syntax or modify the PDF rendering algorithms. Binary compatibility for consumers compiled against the old renderer assembly is not provided. Validate Windows and Linux/WSL before merging.
+The architecture migration retains the public CLI syntax and PDF rendering algorithms. Binary compatibility for consumers compiled against the old renderer assembly is not provided. Validate Windows and Linux/WSL before merging.
 
 ```powershell
 pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl

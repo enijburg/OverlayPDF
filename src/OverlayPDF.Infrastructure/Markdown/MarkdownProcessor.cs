@@ -23,8 +23,9 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
     /// <summary>
     /// Processes markdown content by replacing placeholders and transforming special blocks.
     /// </summary>
-    public string ProcessMarkdown(string markdown)
+    public string ProcessMarkdown(string markdown, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(markdown)) return markdown;
 
         // Replace [Date] with current date in short date format
@@ -38,12 +39,13 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         // Convert fenced ```signatures blocks into HTML forms with AcroForm field placeholders
         result = SignaturesBlockRegex().Replace(result, match =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var content = match.Groups[1].Value;
             try
             {
                 return SignatureBlockRenderer.ProcessSignatureBlock(content);
             }
-            catch
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 return "<pre>Failed to render signature block</pre>";
             }
@@ -52,12 +54,13 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         // Convert fenced ```timeline blocks into inline SVG HTML
         result = TimelineBlockRegex().Replace(result, match =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var content = match.Groups[1].Value;
             try
             {
                 return TimelineRenderer.GenerateTimelineSvg(content);
             }
-            catch
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 return "<pre>Failed to render timeline</pre>";
             }
@@ -66,16 +69,19 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         // Convert fenced ```mermaid blocks into inline SVG via the Mermaid CLI
         result = MermaidBlockRegex().Replace(result, match =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var content = match.Groups[1].Value;
             try
             {
                 return mermaidRenderer.RenderToSvg(content);
             }
-            catch
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 return "<pre>Failed to render mermaid diagram</pre>";
             }
         });
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Treat Markdown horizontal rules (----) as explicit page breaks
         result = HorizontalRuleRegex().Replace(
@@ -88,6 +94,7 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
             result = result.Replace("\n", Environment.NewLine);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
 }

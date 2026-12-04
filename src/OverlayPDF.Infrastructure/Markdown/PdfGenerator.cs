@@ -25,27 +25,30 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
-    void IMarkdownPdfRenderer.RenderStandalone(DocumentPath source, PdfOutput output) =>
-        GeneratePdfFromMarkdown(source.Value, output.Path.Value, PageSize.A4);
+    void IMarkdownPdfRenderer.RenderStandalone(DocumentPath source, PdfOutput output, CancellationToken cancellationToken) =>
+        GeneratePdfFromMarkdown(source.Value, output.Path.Value, PageSize.A4, cancellationToken);
 
-    void IMarkdownPdfRenderer.RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery) =>
-        GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value);
+    void IMarkdownPdfRenderer.RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken) =>
+        GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, cancellationToken);
 
     /// <summary>
     /// Generates a PDF from markdown content with template overlays applied during generation.
     /// This retains AcroForm fields, annotations and named destinations by stamping the generated document.
     /// </summary>
     public void GeneratePdfFromMarkdownWithTemplates(string markdownPath, string outputPdfPath,
-        string firstTemplatePath, string continuationTemplatePath)
+        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath, firstTemplatePath, continuationTemplatePath);
-        AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath));
+        AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath, cancellationToken), cancellationToken);
     }
 
-    private void ComposeTemplatedMarkdown(string markdownPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath)
+    private void ComposeTemplatedMarkdown(string markdownPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath,
+        CancellationToken cancellationToken)
     {
         using var firstTemplate = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplate = new PdfDocument(new PdfReader(continuationTemplatePath));
+        cancellationToken.ThrowIfCancellationRequested();
         var geometry = PdfStationeryTemplate.ReadGeometry(firstTemplate);
         var continuationGeometry = PdfStationeryTemplate.ReadGeometry(continuationTemplate);
         if (geometry.Rotation != 0 || !geometry.Matches(continuationGeometry))
@@ -55,7 +58,8 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var tempContentPdf = Path.GetTempFileName();
         try
         {
-            var headings = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false);
+            var headings = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // Stamp the generated document directly: do not copy pages or reconstruct named destinations.
             // Existing form fields, annotations and destinations stay in their original document.
@@ -71,6 +75,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
             for (var i = 1; i <= totalPages; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var page = document.GetPage(i);
                 var background = i == 1 ? firstBackground : continuationBackground;
                 background.Apply(page, i, ExistingPdfTemplateFit.RequireMatchingPageGeometry);
@@ -80,7 +85,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                         _overlayOptions.LeftMarginPoints, _overlayOptions.RightMarginPoints);
             }
 
-            AddOutlines(document, headings);
+            AddOutlines(document, headings, cancellationToken);
             LogOutputOutlinesAdded(headings.Count);
         }
         finally
@@ -103,24 +108,27 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     /// <summary>
     /// Generates a PDF from markdown content.
     /// </summary>
-    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize)
+    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath);
-        AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true));
+        AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), cancellationToken);
     }
 
-    private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
+    private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var margins = _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
         // Read markdown
         var markdown = File.ReadAllText(markdownPath);
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Check if markdown contains signature blocks (AcroForm fields needed)
         var hasSignatureBlocks = markdown.Contains("```signatures", StringComparison.OrdinalIgnoreCase);
 
         // Process markdown placeholders and special blocks
-        markdown = markdownProcessor.ProcessMarkdown(markdown);
+        markdown = markdownProcessor.ProcessMarkdown(markdown, cancellationToken);
 
         // Convert markdown to HTML using Markdig.
         // UseAutoIdentifiers with GitHub mode must come BEFORE UseAdvancedExtensions so that
@@ -133,9 +141,11 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
             .UseAdvancedExtensions()
             .Build();
+        cancellationToken.ThrowIfCancellationRequested();
         var document = Markdig.Markdown.Parse(markdown, pipeline);
-        var headings = ExtractHeadings(document);
+        var headings = ExtractHeadings(document, cancellationToken);
         var html = document.ToHtml(pipeline);
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Apply CSS styling
         var fontFamily = _overlayOptions.DefaultFontFamily;
@@ -284,7 +294,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         {
             var sb = new StringBuilder("<div style=\"display:none\">");
             foreach (var (_, _, id) in headings)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 sb.Append($"<a href=\"#{id}\"></a>");
+            }
             sb.Append("</div>");
             html += sb.ToString();
         }
@@ -297,7 +310,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var converterProperties = new ConverterProperties();
         var baseDir = Path.GetDirectoryName(Path.GetFullPath(markdownPath)) ?? Directory.GetCurrentDirectory();
         converterProperties.SetBaseUri(baseDir);
-        var resourceRetriever = new LocalMarkdownResourceRetriever(baseDir);
+        var resourceRetriever = new LocalMarkdownResourceRetriever(baseDir, cancellationToken);
         converterProperties.SetResourceRetriever(resourceRetriever);
 
         // Only enable AcroForm creation if signature blocks are present
@@ -341,6 +354,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
         converterProperties.SetFontProvider(fontProvider);
 
+        cancellationToken.ThrowIfCancellationRequested();
         HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
         resourceRetriever.ThrowIfDenied();
         // pdf is now closed by HtmlConverter — named destinations exist in the file.
@@ -348,7 +362,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         // Post-process: reopen the generated PDF to add bookmarks and/or page numbers.
         // Both operations share a single stamping pass to avoid extra file I/O.
         if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
-            PostProcessPdf(outputPdfPath, headings);
+            PostProcessPdf(outputPdfPath, headings, cancellationToken);
 
         return headings;
     }
@@ -358,7 +372,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     /// then writes the result back to the same path.
     /// </summary>
     private void PostProcessPdf(string pdfPath,
-        IReadOnlyList<(int Level, string Text, string Id)> headings)
+        IReadOnlyList<(int Level, string Text, string Id)> headings, CancellationToken cancellationToken)
     {
         AtomicPdfOutput.Write(pdfPath, staging =>
         {
@@ -368,7 +382,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
             if (headings.Count > 0)
             {
-                AddOutlines(doc, headings);
+                AddOutlines(doc, headings, cancellationToken);
                 LogOutlinesAdded(headings.Count);
             }
 
@@ -376,14 +390,17 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             {
                 var totalPages = doc.GetNumberOfPages();
                 for (var i = 2; i <= totalPages; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     PdfPageRenderer.AddPageNumber(doc.GetPage(i), i,
                         _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints,
                         _overlayOptions.RightMarginPoints);
+                }
 
                 LogPageNumbersAdded(totalPages - 1);
             }
-        });
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -399,15 +416,16 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
             .UseAdvancedExtensions()
             .Build();
-        return ExtractHeadings(Markdig.Markdown.Parse(markdown, pipeline));
+        return ExtractHeadings(Markdig.Markdown.Parse(markdown, pipeline), CancellationToken.None);
     }
 
-    private static List<(int Level, string Text, string Id)> ExtractHeadings(MarkdownDocument document)
+    private static List<(int Level, string Text, string Id)> ExtractHeadings(MarkdownDocument document, CancellationToken cancellationToken)
     {
         List<(int Level, string Text, string Id)> headings = [];
 
         foreach (var block in document)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (block is not HeadingBlock heading)
                 continue;
 
@@ -456,8 +474,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     /// supplied heading list.  Each entry targets the named destination that iText pdfHTML creates
     /// from the heading's HTML <c>id</c> attribute, so the bookmarks navigate to the correct page.
     /// </summary>
-    internal static void AddOutlines(PdfDocument pdfDoc, IReadOnlyList<(int Level, string Text, string Id)> headings)
+    internal static void AddOutlines(PdfDocument pdfDoc, IReadOnlyList<(int Level, string Text, string Id)> headings,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (headings.Count == 0)
             return;
 
@@ -472,14 +492,20 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             ? new Dictionary<string, PdfObject>(rawNamesTree.Count, StringComparer.Ordinal)
             : null;
         if (rawNamesTree != null && namesLookup != null)
+        {
             foreach (var kvp in rawNamesTree)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 namesLookup[kvp.Key.GetValue()] = kvp.Value;
+            }
+        }
 
         // Maps heading level → the most-recently-added outline at that level so we can nest children.
         var parentsByLevel = new Dictionary<int, PdfOutline> { [0] = root };
 
         foreach (var (level, text, id) in headings)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Walk up to find the nearest defined parent level.
             var parentLevel = level - 1;
             while (parentLevel > 0 && !parentsByLevel.ContainsKey(parentLevel))

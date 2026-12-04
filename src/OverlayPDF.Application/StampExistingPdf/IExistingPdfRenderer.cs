@@ -6,5 +6,5 @@ namespace OverlayPDF.Application.StampExistingPdf;
 public interface IExistingPdfRenderer
 {
     /// <summary>Stamps stationery while preserving source document structures.</summary>
-    void Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery);
+    void Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken);
 }

@@ -4,7 +4,7 @@ namespace OverlayPDF.Markdown;
 
 // pdfHTML 6.3.0 still exposes the old interface. Limit the compatibility exception to this declaration.
 #pragma warning disable CS0618
-internal sealed class LocalMarkdownResourceRetriever(string baseDirectory) : IResourceRetriever
+internal sealed class LocalMarkdownResourceRetriever(string baseDirectory, CancellationToken cancellationToken = default) : IResourceRetriever
 #pragma warning restore CS0618
 {
     internal const int MaximumResourceBytes = 16 * 1024 * 1024;
@@ -17,6 +17,7 @@ internal sealed class LocalMarkdownResourceRetriever(string baseDirectory) : IRe
 
     public byte[] GetByteArrayByUrl(Uri url)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!url.IsAbsoluteUri || !url.IsFile || url.IsUnc || !string.IsNullOrEmpty(url.Host))
             throw Denied("Only local file resources are permitted.");
 
@@ -33,6 +34,7 @@ internal sealed class LocalMarkdownResourceRetriever(string baseDirectory) : IRe
         RejectLink(current);
         foreach (var segment in relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             current = Path.Combine(current, segment);
             RejectLink(current);
         }
@@ -46,7 +48,14 @@ internal sealed class LocalMarkdownResourceRetriever(string baseDirectory) : IRe
             throw Denied("Markdown resource byte limit exceeded.");
 
         var data = new byte[checked((int)length)];
-        stream.ReadExactly(data);
+        const int chunkSize = 64 * 1024;
+        for (var offset = 0; offset < data.Length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            stream.ReadExactly(data.AsSpan(offset, Math.Min(chunkSize, data.Length - offset)));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
         _totalBytes += length;
         return data;
     }
@@ -55,6 +64,7 @@ internal sealed class LocalMarkdownResourceRetriever(string baseDirectory) : IRe
     {
         // pdfHTML can catch resource exceptions and continue. Fail the complete operation rather than
         // publishing a silently incomplete PDF after a resource-policy violation.
+        cancellationToken.ThrowIfCancellationRequested();
         if (_denial is not null)
             throw new InvalidDataException(_denial);
     }

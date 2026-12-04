@@ -12,18 +12,19 @@ internal sealed partial class PdfOverlayService(
     GenerateMarkdownPdfHandler generateMarkdown,
     StampExistingPdfHandler stampPdf)
 {
-    internal CliExitCode Execute(CliRequest request)
+    internal CliExitCode Execute(CliRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (request.Input.Kind == DocumentKind.Markdown)
             {
-                generateMarkdown.Execute(new(request.Input, request.Output, request.Stationery));
+                generateMarkdown.Execute(new(request.Input, request.Output, request.Stationery), cancellationToken);
             }
             else
             {
                 var stationery = request.Stationery ?? throw new InvalidOperationException("Existing PDFs require stationery.");
-                stampPdf.Execute(new(request.Input, request.Output, stationery));
+                stampPdf.Execute(new(request.Input, request.Output, stationery), cancellationToken);
             }
 
             LogPdfGenerated(request.Output.Path.Value);
