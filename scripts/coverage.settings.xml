@@ -5,5 +5,11 @@
         <ModulePath>(^|.*[\\/])OverlayPDF\.dll$</ModulePath>
       </Include>
     </ModulePaths>
+    <!-- Exclude only the SDK-generated regex source, not authored regex declarations or compiler-generated closures. -->
+    <Sources>
+      <Exclude>
+        <Source>.*[\\/]obj[\\/].*[\\/]RegexGenerator\.g\.cs$</Source>
+      </Exclude>
+    </Sources>
   </CodeCoverage>
 </Configuration>

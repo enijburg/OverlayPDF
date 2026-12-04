@@ -118,7 +118,10 @@ public sealed class PdfMergerTests
     }
 
     [TestMethod]
-    public void Merge_RotatedPages_RetainsRotationAndRendersPageNumber()
+    [DataRow(90)]
+    [DataRow(180)]
+    [DataRow(270)]
+    public void Merge_RotatedPages_RetainsRotationAndRendersPageNumber(int rotation)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");
         try
@@ -126,18 +129,18 @@ public sealed class PdfMergerTests
             var input = Path.Combine(directory.FullName, "input.pdf");
             var template = Path.Combine(directory.FullName, "template.pdf");
             var output = Path.Combine(directory.FullName, "output.pdf");
-            CreateTemplate(template, PageSize.A4, rotation: 90);
+            CreateTemplate(template, PageSize.A4, rotation: rotation);
             using (var document = new PdfDocument(new PdfWriter(input)))
             {
-                document.AddNewPage(PageSize.A4).SetRotation(90);
-                document.AddNewPage(PageSize.A4).SetRotation(90);
+                document.AddNewPage(PageSize.A4).SetRotation(rotation);
+                document.AddNewPage(PageSize.A4).SetRotation(rotation);
             }
 
             CreateMerger(addPageNumbers: true).MergePdfsWithTwoTemplates(input, output, template, template);
 
             using var result = new PdfDocument(new PdfReader(output));
-            Assert.AreEqual(90, result.GetPage(1).GetRotation());
-            Assert.AreEqual(90, result.GetPage(2).GetRotation());
+            Assert.AreEqual(rotation, result.GetPage(1).GetRotation());
+            Assert.AreEqual(rotation, result.GetPage(2).GetRotation());
             Assert.IsEmpty(PdfTextExtractor.GetTextFromPage(result.GetPage(1)).Trim());
             Assert.AreEqual("2", PdfTextExtractor.GetTextFromPage(result.GetPage(2)).Trim());
         }

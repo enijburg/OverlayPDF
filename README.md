@@ -357,4 +357,4 @@ pwsh ./scripts/Invoke-Validation.ps1 -IncludeCoverage -MinimumLineCoverage 95 -M
 pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
 ```
 
-Coverage is limited to the production assembly. Thresholds are opt-in until a validated baseline is established; a missing branch metric fails an explicitly requested branch gate. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+Coverage is limited to the production assembly and excludes only SDK-generated regex implementation source files; authored code remains in scope. Thresholds are opt-in until a validated baseline is established; a missing branch metric fails an explicitly requested branch gate. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.

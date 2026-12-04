@@ -59,6 +59,26 @@ public sealed class AtomicPdfOutputTests
         Assert.ThrowsExactly<ArgumentException>(() => AtomicPdfOutput.EnsureDistinct(input, input));
     }
 
+    [TestMethod]
+    public void Write_MissingDestinationDirectory_RejectsBeforeRendering()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-atomic-");
+        try
+        {
+            var target = Path.Combine(directory.FullName, "missing", "document.pdf");
+
+            Assert.ThrowsExactly<OutputPublicationException>(() =>
+                AtomicPdfOutput.Write(target, _ => Assert.Fail("Rendering must not start when staging fails.")));
+
+            Assert.IsFalse(File.Exists(target));
+            Assert.IsEmpty(directory.GetFileSystemInfos());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static void CreatePdf(string path, int pages)
     {
         using var document = new PdfDocument(new PdfWriter(path));
