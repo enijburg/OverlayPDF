@@ -5,8 +5,10 @@ using Microsoft.Extensions.Logging.Console;
 
 namespace OverlayPDF.Utilities;
 
+/// <summary>Formats console log entries with colors based on their severity.</summary>
 public class CustomConsoleFormatter() : ConsoleFormatter("custom")
 {
+    /// <inheritdoc />
     public override void Write<TState>(in LogEntry<TState> logEntry, IExternalScopeProvider? scopeProvider,
         TextWriter textWriter)
     {

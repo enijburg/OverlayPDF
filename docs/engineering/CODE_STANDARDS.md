@@ -10,7 +10,9 @@ For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -Sk
 
 ## Rules
 
-Apply the error-level IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and MSTEST rules defined in .editorconfig. Retain the advisory semantic style rules, exact-type collection matching, LF source files, UTF-8 and ordered imports. Do not weaken rules to hide existing findings.
+
+XML documentation generation is enabled for both projects so IDE0005 also runs during compilation. Production API documentation remains subject to CS1591. The test project explicitly exempts CS1591 only, since test methods describe behavior through their names and do not form a published API. All other compiler and analyzer diagnostics remain subject to the existing quality rules.
 
 The project boundary and source syntax guards enforce the two-project structure, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
 

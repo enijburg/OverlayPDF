@@ -22,6 +22,7 @@ public class PdfOverlayService(
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
+    /// <inheritdoc />
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // This implementation is synchronous because the iText library does not support asynchronous operations.
