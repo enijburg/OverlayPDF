@@ -1,7 +1,4 @@
-using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
-using iText.Kernel.Pdf.Canvas;
-using iText.Kernel.Pdf.Xobject;
 using iText.Signatures;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,15 +37,8 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
         var pageCount = document.GetNumberOfPages();
         if (pageCount < 1)
             throw new InvalidDataException("The input PDF must contain at least one page.");
-        if (firstTemplate.GetNumberOfPages() != 1 || continuationTemplate.GetNumberOfPages() != 1)
-            throw new InvalidDataException("Each stationery template must contain exactly one page.");
-
-        var firstPage = firstTemplate.GetPage(1);
-        var continuationPage = continuationTemplate.GetPage(1);
-        var firstGeometry = PdfPageGeometry.FromPage(firstPage);
-        var continuationGeometry = PdfPageGeometry.FromPage(continuationPage);
-        var firstBackground = firstPage.CopyAsFormXObject(document);
-        var continuationBackground = continuationPage.CopyAsFormXObject(document);
+        var firstBackground = PdfStationeryTemplate.Import(firstTemplate, document);
+        var continuationBackground = PdfStationeryTemplate.Import(continuationTemplate, document);
 
         if (_overlayOptions.FirstPageTopMarginPoints > 0 || _overlayOptions.FirstPageBottomMarginPoints > 0 ||
             _overlayOptions.ContinuationTopMarginPoints > 0 || _overlayOptions.ContinuationBottomMarginPoints > 0)
@@ -58,10 +48,9 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
         {
             var page = document.GetPage(i);
             var geometry = PdfPageGeometry.FromPage(page);
-            var templateGeometry = i == 1 ? firstGeometry : continuationGeometry;
             var background = i == 1 ? firstBackground : continuationBackground;
 
-            StampBackground(document, page, geometry, background, templateGeometry, i);
+            background.Apply(page, i, _overlayOptions.ExistingPdfTemplateFit);
 
             if (i > 1 && _overlayOptions.AddPageNumbers)
             {
@@ -73,26 +62,5 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
 
             logger.LogInformation("Applied stationery to page {Page}", i);
         }
-    }
-
-    private void StampBackground(PdfDocument document, PdfPage page, PdfPageGeometry geometry,
-        PdfFormXObject background, PdfPageGeometry template, int pageNumber)
-    {
-        if (geometry.Rotation != template.Rotation)
-            throw new InvalidDataException($"Stationery and source page {pageNumber} have different rotations.");
-
-        if (_overlayOptions.ExistingPdfTemplateFit == ExistingPdfTemplateFit.RequireMatchingPageGeometry && !geometry.Matches(template))
-            throw new InvalidDataException($"Stationery dimensions do not match page {pageNumber}. Use ScaleTemplateToFit to fit the background explicitly.");
-
-        var scale = Math.Min(geometry.Width / template.Width, geometry.Height / template.Height);
-        var width = template.Width * scale;
-        var height = template.Height * scale;
-        var bounds = new Rectangle(geometry.Left + (geometry.Width - width) / 2,
-            geometry.Bottom + (geometry.Height - height) / 2, width, height);
-
-        var canvas = new PdfCanvas(page.NewContentStreamBefore(), page.GetResources(), document);
-        canvas.BeginMarkedContent(PdfName.Artifact);
-        canvas.AddXObjectFittedIntoRectangle(background, bounds);
-        canvas.EndMarkedContent();
     }
 }

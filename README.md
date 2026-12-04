@@ -318,7 +318,7 @@ Default styling applied to Markdown-generated PDFs:
 
 - Unicode glyph coverage depends on the configured fonts, including supplementary characters.
 - Signed/certified or encrypted source PDFs are deliberately rejected. Existing PDF/A and PDF/UA conformance is not guaranteed after stamping.
-- Stationery and source page rotations must match; mixed sizes require the explicit scaling policy.
+- Stationery and source page rotations must match; mixed sizes require the explicit scaling policy. Markdown uses unrotated first and continuation templates with matching dimensions.
 - External resource filtering is enforced at the pdfHTML resource-retrieval boundary. It is not a general execution sandbox.
 
 ---
@@ -348,3 +348,13 @@ pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
 ```
 
 See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
+
+### Coverage and performance
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeCoverage
+pwsh ./scripts/Invoke-Validation.ps1 -IncludeCoverage -MinimumLineCoverage 95 -MinimumBranchCoverage 90
+pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
+```
+
+Coverage is limited to the production assembly. Thresholds are opt-in until a validated baseline is established; a missing branch metric fails an explicitly requested branch gate. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.

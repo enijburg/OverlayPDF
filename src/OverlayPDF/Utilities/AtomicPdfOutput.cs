@@ -20,11 +20,13 @@ internal static class AtomicPdfOutput
         var target = Path.GetFullPath(destination);
         var directory = Path.GetDirectoryName(target) ?? Directory.GetCurrentDirectory();
         var staging = Path.Combine(directory, $".overlaypdf-{Guid.NewGuid():N}.pdf");
+        var ownsStaging = false;
         try
         {
             try
             {
                 using var reservation = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                ownsStaging = true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -53,7 +55,8 @@ internal static class AtomicPdfOutput
             // Best-effort cleanup must not mask a rendering/publication failure.
             try
             {
-                File.Delete(staging);
+                if (ownsStaging)
+                    File.Delete(staging);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

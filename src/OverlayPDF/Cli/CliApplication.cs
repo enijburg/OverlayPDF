@@ -24,7 +24,7 @@ internal static class CliApplication
         {
             arguments = CliArguments.Parse(args);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
         {
             Console.Error.WriteLine(ex.Message);
             return CliExitCode.InvalidArguments;
