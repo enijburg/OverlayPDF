@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
 using Path = System.IO.Path;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Navigation;
 
 /// <summary>
 /// Tests for PdfGenerator's PDF bookmark (outline) generation.

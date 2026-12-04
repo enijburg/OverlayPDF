@@ -40,6 +40,81 @@ public sealed class RepositoryGuardTests
     }
 
     [TestMethod]
+    public void TestSources_RespectVerticalSliceOwnership()
+    {
+        var root = FindRoot();
+        var testRoot = Path.Combine(root, "tests", "OverlayPDF.Tests");
+        var applicationRoot = Path.Combine(root, "src", "OverlayPDF.Application");
+        var slices = Directory.EnumerateDirectories(applicationRoot)
+            .Where(directory => Directory.EnumerateFiles(directory, "*Handler.cs").Any())
+            .Select(directory => Path.GetFileName(directory))
+            .ToHashSet(StringComparer.Ordinal);
+
+        List<string> violations = [];
+        foreach (var slice in slices)
+        {
+            var sliceTests = Path.Combine(testRoot, "Features", slice, "Application");
+            if (!Directory.Exists(sliceTests) ||
+                !AuthoredFiles(sliceTests, "*Tests.cs").Any())
+                violations.Add($"Missing application tests for slice {slice}.");
+        }
+
+        foreach (var file in AuthoredFiles(testRoot, "*.cs"))
+        {
+            var relative = Path.GetRelativePath(testRoot, file).Replace('\\', '/');
+            var parts = relative.Split('/');
+            if (parts.Length < 2)
+            {
+                violations.Add($"{relative}: test sources must have an explicit owner.");
+                continue;
+            }
+
+            var owner = parts[0];
+            if (owner == "Features")
+            {
+                if (parts.Length < 3 || !slices.Contains(parts[1]))
+                {
+                    violations.Add($"{relative}: unknown application slice.");
+                    continue;
+                }
+            }
+            else if (owner is not ("Architecture" or "Cli" or "Domain" or "Shared" or "Properties"))
+            {
+                violations.Add($"{relative}: unknown test owner.");
+                continue;
+            }
+
+            var syntax = Parse(file);
+            foreach (var directive in syntax.DescendantNodes().OfType<UsingDirectiveSyntax>())
+            {
+                var name = directive.Name?.ToString() ?? string.Empty;
+                if (name.StartsWith("global::", StringComparison.Ordinal))
+                    name = name[8..];
+
+                foreach (var slice in slices)
+                {
+                    var prefix = $"OverlayPDF.Tests.Features.{slice}";
+                    if ((name == prefix || name.StartsWith(prefix + ".", StringComparison.Ordinal)) &&
+                        (owner != "Features" || parts[1] != slice))
+                        violations.Add($"{relative}: must not depend on test code owned by {slice}.");
+                }
+
+                if (owner == "Domain" || (owner == "Features" && parts.Length > 3 && parts[2] == "Application"))
+                {
+                    if (name is "iText" or "Markdig" ||
+                        name.StartsWith("iText.", StringComparison.Ordinal) ||
+                        name.StartsWith("Markdig.", StringComparison.Ordinal) ||
+                        name.StartsWith("OverlayPDF.Tests.Shared.Pdf", StringComparison.Ordinal))
+                        violations.Add($"{relative}: domain and application tests must not use PDF rendering infrastructure.");
+                }
+            }
+        }
+
+        Assert.IsNotEmpty(slices, "At least one application slice must exist.");
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
+    }
+
+    [TestMethod]
     public void ProductionSource_DoesNotSuppressNullableWarnings()
     {
         var root = FindRoot();

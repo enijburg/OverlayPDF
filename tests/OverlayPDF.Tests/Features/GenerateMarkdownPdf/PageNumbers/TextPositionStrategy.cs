@@ -3,7 +3,7 @@ using iText.Kernel.Pdf.Canvas.Parser.Data;
 using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using OverlayPDF.Utilities;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.PageNumbers;
 
 /// <summary>
 /// Simple iText text extraction listener that records text and x-coordinates

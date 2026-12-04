@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using OverlayPDF.Markdown;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Diagrams;
 
 /// <summary>
 /// Tests for FlowchartRenderer native Mermaid flowchart SVG generation.

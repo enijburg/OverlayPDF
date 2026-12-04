@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using OverlayPDF.Utilities;
 
-namespace OverlayPDF.Tests.Utilities;
+namespace OverlayPDF.Tests.Cli.Logging;
 
 [TestClass]
 public sealed class CustomConsoleFormatterTests

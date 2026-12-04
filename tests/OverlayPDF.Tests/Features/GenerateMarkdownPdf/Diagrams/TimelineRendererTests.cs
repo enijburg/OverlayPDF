@@ -1,6 +1,6 @@
 using OverlayPDF.Markdown;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Diagrams;
 
 /// <summary>
 /// Tests for TimelineRenderer SVG generation from timeline markup.

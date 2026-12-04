@@ -3,7 +3,7 @@ using System.Xml.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using OverlayPDF.Markdown;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Diagrams;
 
 [TestClass]
 public sealed class DiagramCoverageTests

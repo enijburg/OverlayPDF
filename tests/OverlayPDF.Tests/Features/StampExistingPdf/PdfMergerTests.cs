@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Path = System.IO.Path;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.StampExistingPdf;
 
 [TestClass]
 public sealed class PdfMergerTests

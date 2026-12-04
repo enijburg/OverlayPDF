@@ -1,4 +1,4 @@
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Shared.Pdf;
 
 [TestClass]
 public sealed class PdfOverlayOptionsTests

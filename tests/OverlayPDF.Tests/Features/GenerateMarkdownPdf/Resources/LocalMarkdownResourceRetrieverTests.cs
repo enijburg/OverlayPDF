@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
 using Path = System.IO.Path;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Resources;
 
 [TestClass]
 public sealed class LocalMarkdownResourceRetrieverTests

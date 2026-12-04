@@ -3,7 +3,7 @@ using iText.Html2pdf;
 using iText.Kernel.Pdf;
 using OverlayPDF.Markdown;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Signatures;
 
 /// <summary>
 /// Tests for converting HTML with signature blocks to PDF with AcroForm fields.

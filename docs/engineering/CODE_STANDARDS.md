@@ -18,6 +18,10 @@ The project boundary and source syntax guards enforce the four production assemb
 
 PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
 
+## Test organization
+
+Follow the test vertical slices documented in [architecture](ARCHITECTURE.md). Keep a single native MSTest test assembly, with feature-owned tests under `Features/<Slice>/` and pure handler tests in `Application/` within their slice. Place shared infrastructure, domain, CLI and architecture tests in their explicit owning areas. Do not create root-level test classes, cross-slice test dependencies or broad shared fixtures that obscure ownership. Preserve every existing behavioral test and data row when moving tests. Ownership and namespace checks are mandatory.
+
 ## Structured logging
 
 Use the source-generated `LoggerMessageAttribute` pattern already adopted in `PdfMerger` for all application `ILogger` calls. Declare the containing class partial and define private partial log methods with compile-time message templates, explicit levels and strongly typed arguments. Retain the injected logger; the .NET logging source generator uses the primary-constructor logger. For exceptions, use an `Exception` parameter rather than embedding exception text in a template. Do not use the allocating `LoggerExtensions.LogDebug/LogInformation/LogWarning/LogError` pattern, interpolated message templates or manual string formatting.

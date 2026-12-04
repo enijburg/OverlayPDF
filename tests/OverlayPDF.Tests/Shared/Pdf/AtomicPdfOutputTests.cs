@@ -2,7 +2,7 @@ using iText.Kernel.Pdf;
 using OverlayPDF.Application;
 using OverlayPDF.Utilities;
 
-namespace OverlayPDF.Tests.Utilities;
+namespace OverlayPDF.Tests.Shared.Pdf;
 
 [TestClass]
 public sealed class AtomicPdfOutputTests

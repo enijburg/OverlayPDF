@@ -43,6 +43,43 @@ The Markdown handler chooses standalone rendering or a complete stationery pair.
 
 Configuration binding continues to use the existing PdfOverlayOptions DTO and existing JSON keys. Before rendering, options validate into immutable PageMargins. The iText page geometry adapter maps PDF page metadata to the domain geometry value. File existence, actual PDF validation, resource retrieval, atomic publication and source/output collision checks remain at the appropriate I/O boundary. Paths represent lexical locations, not verified filesystem identities.
 
+## Test vertical slices
+
+Keep one native MSTest test project, organized by application feature rather than a flat list of renderer classes.
+
+```text
+tests/OverlayPDF.Tests/
+  Features/
+    GenerateMarkdownPdf/
+      Application/          # Pure handler/port tests
+      Diagrams/             # Mermaid, flowcharts and timelines
+      Markdown/             # Markdown preprocessing
+      Navigation/           # Bookmarks, links and named destinations
+      PageNumbers/          # Footer text and coordinates
+      Resources/            # Local-resource access policy
+      Signatures/           # Signature blocks and AcroForm behavior
+      MarkdownLoggingTests.cs
+      MarkdownStationeryValidationTests.cs
+    StampExistingPdf/
+      Application/          # Pure handler/port tests
+      PdfMergerTests.cs
+      PdfMergerLoggingTests.cs
+      PdfStampingValidationTests.cs
+  Domain/                   # Domain value invariants
+  Cli/                      # Argument parsing, configuration and orchestration
+    Logging/                # CLI diagnostics and console formatting
+  Shared/
+    Application/            # Reusable recording rendering ports
+    Logging/                # Structured log capture
+    Pdf/                    # Shared PDF fixtures, options and atomic publication tests
+  Architecture/             # Repository dependency and source ownership rules
+  Properties/               # Test assembly settings
+```
+
+Features own their handler tests, infrastructure adapter regressions and feature-specific helpers. Shared is reserved for behavior or fixtures genuinely used by multiple features. Domain and application handler tests do not depend on iText, Markdig or the shared PDF test fixtures. CLI tests may compose the complete runtime. Do not reference sibling test feature namespaces. The repository guard discovers application handler slices and checks their corresponding test ownership and imports. The existing namespace guard continues to enforce physical folder alignment.
+
+The test project retains its assembly identity, package references, test runner and coverage settings. Moving tests changes fully qualified test names; update external test filters accordingly. The existing behavioral test methods and data rows are retained.
+
 ## Validation
 
 Roslyn/project-file guard tests enforce project ownership, dependency direction, central packages, renderer library ownership and the existing no-null-forgiving rule. Tests exercise the use-case handlers with in-memory recording ports, independent of iText. The existing PDF integration and CLI regression tests are retained. Coverage collection includes all production assemblies and preserves the 95% line / 90% branch thresholds and the narrowly scoped generated-regex source filter.

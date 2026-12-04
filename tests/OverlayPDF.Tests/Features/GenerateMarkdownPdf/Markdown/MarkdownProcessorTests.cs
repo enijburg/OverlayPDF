@@ -1,6 +1,6 @@
 using OverlayPDF.Markdown;
 
-namespace OverlayPDF.Tests;
+namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.Markdown;
 
 /// <summary>
 /// Tests for <see cref="MarkdownProcessor"/>.
