@@ -4,6 +4,9 @@ param(
     [switch] $SkipPull,
     [switch] $ApplyFormat,
     [switch] $IncludePublish,
+    [switch] $IncludeWsl,
+    [ValidateNotNullOrEmpty()][string] $WslDistribution = 'Ubuntu-24.04',
+    [string] $WslRepositoryPath,
     # Retained for compatibility with existing invocations. Coverage is always enabled.
     [switch] $IncludeCoverage,
     [ValidateRange(95, 100)][double] $MinimumLineCoverage = 95,
@@ -14,6 +17,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
+if ($IncludeWsl -and -not $IsWindows) {
+    throw '-IncludeWsl is a Windows host option. Run the native Linux validation directly instead.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 $logRoot = Join-Path $root ('artifacts/validation/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
@@ -43,6 +49,17 @@ $testArguments += @('--coverage', '--coverage-output-format', 'cobertura',
 Add-Step 'test' 'dotnet' $testArguments
 if ($IncludePublish) {
     Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
+}
+if ($IncludeWsl) {
+    $invariant = [Globalization.CultureInfo]::InvariantCulture
+    $wslArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Invoke-WslTests.ps1'),
+        '-Distribution', $WslDistribution, '-Configuration', $Configuration,
+        '-MinimumLineCoverage', $MinimumLineCoverage.ToString($invariant),
+        '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant))
+    if (-not [string]::IsNullOrWhiteSpace($WslRepositoryPath)) {
+        $wslArguments += @('-RepositoryPath', $WslRepositoryPath)
+    }
+    Add-Step 'wsl' 'pwsh' $wslArguments
 }
 Add-Step 'diff' 'git' @('diff', '--check')
 Add-Step 'staged-diff' 'git' @('diff', '--cached', '--check')

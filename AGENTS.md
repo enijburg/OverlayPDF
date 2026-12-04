@@ -8,6 +8,7 @@ Follow [engineering standards](docs/engineering/CODE_STANDARDS.md). Preserve exi
 - Use MSTest.Sdk 4.5.3 with native MTP and specific assertions (MSTEST0037). No legacy test SDK, xUnit, CollectionAssert or StringAssert. Keep tests isolated and use unique temporary files.
 - Run the mandatory validation script before marking changes ready. Every run must measure production coverage and enforce at least 95% line and 90% branch coverage. Do not lower the floors or broaden coverage exclusions. Review advisory diagnostics using the code-style audit. Never claim unexecuted checks passed.
 - Preserve PDF semantics and layout; test output content, annotations and fields rather than file existence alone. Keep private documents and fonts out of Git.
+- Validate cross-platform changes using `Invoke-Validation.ps1 -IncludePublish -IncludeWsl` on Windows or native Linux validation. WSL must use the exact committed revision in an isolated Linux checkout and enforce the same coverage floors.
 - No automatic CI or signing prerequisites are introduced by this migration.
 
 Install optional local hook: `git config --local core.hooksPath .githooks`.

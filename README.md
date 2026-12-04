@@ -349,6 +349,22 @@ pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
 
 See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
 
+### Linux and WSL validation
+
+On Windows with WSL, install Git, PowerShell 7 and the .NET SDK specified in `global.json` inside the Linux distribution. Run the combined validation from a clean working tree:
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeWsl
+# Or execute only the Linux validation:
+pwsh ./scripts/Invoke-WslTests.ps1 -Distribution Ubuntu-24.04
+# For a nonstandard WSL mount:
+pwsh ./scripts/Invoke-WslTests.ps1 -Distribution Ubuntu-24.04 -RepositoryPath /mnt/g/OverlayPDF
+```
+
+The wrapper validates the exact Windows Git revision in a temporary native Linux filesystem checkout created from a local Git bundle. No GitHub authentication or remote clone is needed; NuGet restore still needs the configured package sources. Windows and Linux never share build intermediates. Linux runs the same mandatory coverage and security gates, including publication. The wrapper rejects a dirty working tree and does not change Windows source files. Linux reports are copied to `artifacts/wsl-validation`; the temporary checkout and bundle are removed after the run. Published files copied back to Windows are validation artifacts, not Linux deployment packages.
+
+For a native Linux checkout, use `pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish` directly. Linux coverage and portability require local verification; they are not inferred from Windows results.
+
 ### Coverage and performance
 
 ```powershell
