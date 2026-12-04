@@ -93,7 +93,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
 
                 // Add page number on non-first pages if configured
                 if (!useFirstTemplate && _overlayOptions.AddPageNumbers)
-                    PdfPageRenderer.AddPageNumber(outputPdfDoc, importedPage, i, _overlayOptions.PageNumberAlignment,
+                    PdfPageRenderer.AddPageNumber(importedPage, i, _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints, _overlayOptions.RightMarginPoints);
 
                 logger.LogInformation("Applied template to page {Page}: {Template}", i, appliedTemplatePath);
@@ -434,7 +434,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
             {
                 var totalPages = doc.GetNumberOfPages();
                 for (var i = 2; i <= totalPages; i++)
-                    PdfPageRenderer.AddPageNumber(doc, doc.GetPage(i), i,
+                    PdfPageRenderer.AddPageNumber(doc.GetPage(i), i,
                         _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints,
                         _overlayOptions.RightMarginPoints);

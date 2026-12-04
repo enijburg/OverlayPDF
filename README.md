@@ -136,6 +136,9 @@ Edit `appsettings.json` beside the executable to define named template configura
 | `RightMarginPoints` | Right margin for Markdown content (in points) | `60` |
 | `AddPageNumbers` | Show page numbers on continuation pages | `false` |
 | `PageNumberAlignment` | Horizontal position: `Left`, `Center`, or `Right` | `Center` |
+| `ExistingPdfTemplateFit` | `RequireMatchingPageGeometry` or explicit `ScaleTemplateToFit` | `RequireMatchingPageGeometry` |
+
+Existing PDFs are stamped in place in the staged output rather than flattened into page-sized form objects. Their content, page geometry, annotations, bookmarks and form structures are retained. Top and bottom content margins apply to Markdown only; existing PDF content is never translated or clipped. Use compatible single-page stationery (matching page rotation); opt into proportional stationery scaling if dimensions differ. Signed/certified and encrypted source PDFs are rejected. Adding stationery does not guarantee continued PDF/A or PDF/UA conformance, and enabling page numbers adds new numbers without removing numbering already present in the input.
 
 ---
 

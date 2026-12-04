@@ -1,0 +1,168 @@
+using iText.Forms;
+using iText.Forms.Fields;
+using iText.Kernel.Geom;
+using iText.Kernel.Pdf;
+using iText.Kernel.Pdf.Action;
+using iText.Kernel.Pdf.Annot;
+using iText.Kernel.Pdf.Canvas;
+using iText.Kernel.Pdf.Canvas.Parser;
+using iText.Kernel.Pdf.Navigation;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Path = System.IO.Path;
+
+namespace OverlayPDF.Tests;
+
+[TestClass]
+public sealed class PdfMergerTests
+{
+    [TestMethod]
+    public void Merge_ExistingDocument_PreservesAnnotationsFormsBookmarksAndMetadata()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            CreateTemplate(template, PageSize.A4);
+            using (var document = new PdfDocument(new PdfWriter(input)))
+            {
+                var page = document.AddNewPage(PageSize.A4);
+                document.GetDocumentInfo().SetTitle("Original document");
+                var destination = PdfExplicitDestination.CreateFit(page);
+                document.GetOutlines(false).AddOutline("Original bookmark").AddDestination(destination);
+                document.GetCatalog().GetNameTree(PdfName.Dests).AddEntry(new PdfString("original"), destination.GetPdfObject());
+
+                var link = new PdfLinkAnnotation(new Rectangle(30, 200, 80, 20));
+                link.SetAction(PdfAction.CreateURI("https://example.com/"));
+                page.AddAnnotation(link);
+
+                var field = new TextFormFieldBuilder(document, "customer")
+                    .SetWidgetRectangle(new Rectangle(30, 150, 100, 20))
+                    .CreateText();
+                field.SetValue("Customer name");
+                PdfAcroForm.GetAcroForm(document, true).AddField(field, page);
+            }
+
+            var original = File.ReadAllBytes(input);
+            CreateMerger().MergePdfsWithTwoTemplates(input, output, template, template);
+
+            Assert.AreSequenceEqual(original, File.ReadAllBytes(input));
+            using var result = new PdfDocument(new PdfReader(output));
+            Assert.AreEqual("Original document", result.GetDocumentInfo().GetTitle());
+            Assert.AreEqual(1, result.GetNumberOfPages());
+            var outline = result.GetOutlines(false).GetAllChildren().Single();
+            Assert.AreEqual("Original bookmark", outline.GetTitle());
+            Assert.Contains("original", result.GetCatalog().GetNameTree(PdfName.Dests).GetNames().Keys.Select(key => key.GetValue()));
+            var actualLink = result.GetPage(1).GetAnnotations().OfType<PdfLinkAnnotation>().Single();
+            Assert.AreEqual("https://example.com/", actualLink.GetAction().GetAsString(PdfName.URI).GetValue());
+            var form = PdfAcroForm.GetAcroForm(result, false);
+            Assert.IsNotNull(form);
+            Assert.AreEqual("Customer name", form.GetField("customer").GetValueAsString());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Merge_MismatchedTemplate_RejectsAndPreservesDestination()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            CreateTemplate(input, PageSize.A4);
+            CreateTemplate(template, PageSize.LETTER);
+            CreateTemplate(output, PageSize.A5);
+            var original = File.ReadAllBytes(output);
+
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                CreateMerger().MergePdfsWithTwoTemplates(input, output, template, template));
+            Assert.AreSequenceEqual(original, File.ReadAllBytes(output));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Merge_ExplicitTemplateScaling_RetainsSourcePageDimensions()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            CreateTemplate(input, PageSize.A4);
+            CreateTemplate(template, PageSize.LETTER);
+
+            CreateMerger(ExistingPdfTemplateFit.ScaleTemplateToFit)
+                .MergePdfsWithTwoTemplates(input, output, template, template);
+
+            using var result = new PdfDocument(new PdfReader(output));
+            var size = result.GetPage(1).GetPageSize();
+            Assert.AreEqual(PageSize.A4.GetWidth(), size.GetWidth());
+            Assert.AreEqual(PageSize.A4.GetHeight(), size.GetHeight());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Merge_RotatedPages_RetainsRotationAndRendersPageNumber()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            CreateTemplate(template, PageSize.A4, rotation: 90);
+            using (var document = new PdfDocument(new PdfWriter(input)))
+            {
+                document.AddNewPage(PageSize.A4).SetRotation(90);
+                document.AddNewPage(PageSize.A4).SetRotation(90);
+            }
+
+            CreateMerger(addPageNumbers: true).MergePdfsWithTwoTemplates(input, output, template, template);
+
+            using var result = new PdfDocument(new PdfReader(output));
+            Assert.AreEqual(90, result.GetPage(1).GetRotation());
+            Assert.AreEqual(90, result.GetPage(2).GetRotation());
+            Assert.IsEmpty(PdfTextExtractor.GetTextFromPage(result.GetPage(1)).Trim());
+            Assert.AreEqual("2", PdfTextExtractor.GetTextFromPage(result.GetPage(2)).Trim());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static PdfMerger CreateMerger(ExistingPdfTemplateFit fit = ExistingPdfTemplateFit.RequireMatchingPageGeometry,
+        bool addPageNumbers = false) => new(NullLogger<PdfMerger>.Instance, Options.Create(new PdfOverlayOptions
+        {
+            TemplateDirectory = string.Empty,
+            FirstPageTemplate = string.Empty,
+            ContinuationPageTemplate = string.Empty,
+            DefaultFontFamily = "Helvetica",
+            ExistingPdfTemplateFit = fit,
+            AddPageNumbers = addPageNumbers
+        }));
+
+    private static void CreateTemplate(string path, PageSize size, int rotation = 0)
+    {
+        using var document = new PdfDocument(new PdfWriter(path));
+        var page = document.AddNewPage(size).SetRotation(rotation);
+        var canvas = new PdfCanvas(page);
+        canvas.Rectangle(0, 0, 10, 10).Stroke();
+    }
+}

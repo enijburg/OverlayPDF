@@ -40,6 +40,9 @@ public record PdfOverlayOptions
     /// <summary>Controls the horizontal alignment of the page number (Left, Center, Right). Default is Center.</summary>
     public PageNumberAlignment PageNumberAlignment { get; set; } = PageNumberAlignment.Center;
 
+    /// <summary>Controls how stationery is fitted to the existing PDF page without changing its content geometry.</summary>
+    public ExistingPdfTemplateFit ExistingPdfTemplateFit { get; set; } = ExistingPdfTemplateFit.RequireMatchingPageGeometry;
+
     internal void Validate()
     {
         float[] margins = [FirstPageTopMarginPoints, FirstPageBottomMarginPoints, ContinuationTopMarginPoints,
@@ -50,6 +53,8 @@ public record PdfOverlayOptions
             throw new InvalidOperationException("A default font family is required.");
         if (!Enum.IsDefined(PageNumberAlignment))
             throw new InvalidOperationException("Unknown page-number alignment.");
+        if (!Enum.IsDefined(ExistingPdfTemplateFit))
+            throw new InvalidOperationException("Unknown existing PDF template-fit policy.");
     }
 
     internal void ValidateForPage(float width, float height)
