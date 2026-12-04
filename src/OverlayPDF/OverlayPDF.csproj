@@ -8,8 +8,8 @@
     <PackageReference Include="itext.bouncy-castle-adapter" />
     <PackageReference Include="itext.pdfhtml" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
-    <!-- Explicit security pin for the transitive dependency. -->
-    <PackageReference Include="Newtonsoft.Json" />
+    <!-- Override iText's legacy dependency-model version at its source. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyModel" />
     <PackageReference Include="Markdig" />
   </ItemGroup>
   <ItemGroup>

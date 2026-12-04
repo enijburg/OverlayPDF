@@ -15,3 +15,7 @@ Apply the error-level IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1860 and M
 The project boundary and source syntax guards enforce the two-project structure, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
 
 PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
+
+## JSON dependencies
+
+Use the System.Text.Json implementation supplied by .NET 11. iText 9.4.0 already uses System.Text.Json in its .NET Standard assets, but requests Microsoft.Extensions.DependencyModel 1.1.0, which transitively requests Newtonsoft.Json 9.0.1. The application explicitly selects Microsoft.Extensions.DependencyModel 11.0.0 instead. No Newtonsoft.Json package pin or vulnerability suppression is needed. The architecture regression test checks the restored production dependency graph using System.Text.Json. Retire the override only after reviewing the dependency graph of an updated iText release.

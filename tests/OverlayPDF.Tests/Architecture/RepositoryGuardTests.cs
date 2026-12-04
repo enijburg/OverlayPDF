@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -81,6 +82,22 @@ public sealed class RepositoryGuardTests
         var solution = XDocument.Load(Path.Combine(root, "OverlayPDF.slnx"));
         var solutionProjects = solution.Descendants("Project").Select(node => (string?)node.Attribute("Path")).Order().ToArray();
         Assert.AreSequenceEqual(expected, solutionProjects);
+    }
+
+    [TestMethod]
+    public void ProductionDependencyGraph_DoesNotContainNewtonsoftJson()
+    {
+        var root = FindRoot();
+        var assetsPath = Path.Combine(root, "src", "OverlayPDF", "obj", "project.assets.json");
+        using var assets = JsonDocument.Parse(File.ReadAllText(assetsPath));
+        List<string> forbidden = [];
+        foreach (var library in assets.RootElement.GetProperty("libraries").EnumerateObject())
+        {
+            if (library.Name.StartsWith("Newtonsoft.Json/", StringComparison.OrdinalIgnoreCase))
+                forbidden.Add(library.Name);
+        }
+
+        Assert.IsEmpty(forbidden, $"Use System.Text.Json instead: {string.Join(", ", forbidden)}");
     }
 
     private static CompilationUnitSyntax Parse(string path) =>
