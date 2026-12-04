@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Preserve the existing renderer namespaces when moving to the infrastructure assembly. -->
+    <RootNamespace>OverlayPDF</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OverlayPDF.Application/OverlayPDF.Application.csproj" />
+    <ProjectReference Include="../OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
+    <PackageReference Include="itext" />
+    <PackageReference Include="itext.bouncy-castle-adapter" />
+    <PackageReference Include="itext.pdfhtml" />
+    <PackageReference Include="Microsoft.Extensions.DependencyModel" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+</Project>

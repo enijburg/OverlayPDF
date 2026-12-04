@@ -337,6 +337,12 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 
 **Ewart Nijburg** — [Troolean](https://troolean.com)
 
+## Architecture
+
+OverlayPDF uses a small domain model and two application vertical slices (Markdown generation and existing-PDF stamping). The executable is the CLI composition root; iText, Markdig, filesystem publication and PDF-specific configuration are owned by Infrastructure. Domain and Application have no third-party package dependencies.
+
+See [architecture and dependency rules](docs/engineering/ARCHITECTURE.md) for the assembly graph, value objects and compatibility decisions.
+
 ## Development and validation
 
 The repository uses .NET SDK 11.0.100, C# 15, SDK analyzers, central NuGet package management, MSTest 4 and Microsoft.Testing.Platform.
@@ -374,4 +380,4 @@ pwsh ./scripts/Invoke-Validation.ps1 -MinimumLineCoverage 96 -MinimumBranchCover
 pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
 ```
 
-Coverage is limited to the production assembly and excludes only SDK-generated regex implementation source files; authored code remains in scope. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The validated Windows Release baseline on 2026-12-04 is 173 passing tests, 95.67% line coverage and 90.59% branch coverage. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+Coverage includes all four production assemblies and excludes only SDK-generated regex implementation source files; authored code remains in scope. Validation fails if any production assembly is missing from the report. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The validated pre-architecture Windows Release baseline on 2026-12-04 is 173 passing tests, 95.67% line coverage and 90.59% branch coverage. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.

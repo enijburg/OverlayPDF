@@ -1,3 +1,5 @@
+using OverlayPDF.Domain;
+
 namespace OverlayPDF;
 
 /// <summary>Configuration for stationery templates, document margins, fonts and page numbers.</summary>
@@ -43,27 +45,27 @@ public record PdfOverlayOptions
     /// <summary>Controls how stationery is fitted to the existing PDF page without changing its content geometry.</summary>
     public ExistingPdfTemplateFit ExistingPdfTemplateFit { get; set; } = ExistingPdfTemplateFit.RequireMatchingPageGeometry;
 
-    internal void Validate()
+    /// <summary>Validates configured rendering settings before use.</summary>
+    public void Validate() => _ = ValidateLayout();
+
+    internal PageMargins ValidateLayout()
     {
-        float[] margins = [FirstPageTopMarginPoints, FirstPageBottomMarginPoints, ContinuationTopMarginPoints,
-            ContinuationBottomMarginPoints, LeftMarginPoints, RightMarginPoints];
-        if (margins.Any(margin => !float.IsFinite(margin) || margin < 0))
-            throw new InvalidOperationException("Page margins must be finite and non-negative.");
+        var margins = PageMargins.Create(FirstPageTopMarginPoints, FirstPageBottomMarginPoints,
+            ContinuationTopMarginPoints, ContinuationBottomMarginPoints, LeftMarginPoints, RightMarginPoints);
         if (string.IsNullOrWhiteSpace(DefaultFontFamily))
             throw new InvalidOperationException("A default font family is required.");
         if (!Enum.IsDefined(PageNumberAlignment))
             throw new InvalidOperationException("Unknown page-number alignment.");
         if (!Enum.IsDefined(ExistingPdfTemplateFit))
             throw new InvalidOperationException("Unknown existing PDF template-fit policy.");
+
+        return margins;
     }
 
-    internal void ValidateForPage(float width, float height)
+    internal PageMargins ValidateForPage(float width, float height)
     {
-        Validate();
-        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0 || height <= 0 ||
-            LeftMarginPoints + RightMarginPoints >= width ||
-            FirstPageTopMarginPoints + FirstPageBottomMarginPoints >= height ||
-            ContinuationTopMarginPoints + ContinuationBottomMarginPoints >= height)
-            throw new InvalidOperationException("Page margins leave no usable content area.");
+        var margins = ValidateLayout();
+        margins.ValidateForPage(width, height);
+        return margins;
     }
 }

@@ -1,40 +1,37 @@
-using iText.Kernel.Geom;
 using Microsoft.Extensions.Logging;
+using OverlayPDF.Application;
+using OverlayPDF.Application.GenerateMarkdownPdf;
+using OverlayPDF.Application.StampExistingPdf;
 using OverlayPDF.Cli;
-using OverlayPDF.Markdown;
-using OverlayPDF.Utilities;
-using Path = System.IO.Path;
+using OverlayPDF.Domain;
 
 namespace OverlayPDF;
 
 internal sealed class PdfOverlayService(
     ILogger<PdfOverlayService> logger,
-    PdfGenerator pdfGenerator,
-    PdfMerger pdfMerger)
+    GenerateMarkdownPdfHandler generateMarkdown,
+    StampExistingPdfHandler stampPdf)
 {
     internal CliExitCode Execute(CliRequest request)
     {
         try
         {
-            if (request.FirstTemplatePath is not string first || request.ContinuationTemplatePath is not string continuation)
+            if (request.Input.Kind == DocumentKind.Markdown)
             {
-                pdfGenerator.GeneratePdfFromMarkdown(request.InputPath, request.OutputPath, PageSize.A4);
-            }
-            else if (Path.GetExtension(request.InputPath).Equals(".md", StringComparison.OrdinalIgnoreCase))
-            {
-                pdfGenerator.GeneratePdfFromMarkdownWithTemplates(request.InputPath, request.OutputPath, first, continuation);
+                generateMarkdown.Execute(new(request.Input, request.Output, request.Stationery));
             }
             else
             {
-                pdfMerger.MergePdfsWithTwoTemplates(request.InputPath, request.OutputPath, first, continuation);
+                var stationery = request.Stationery ?? throw new InvalidOperationException("Existing PDFs require stationery.");
+                stampPdf.Execute(new(request.Input, request.Output, stationery));
             }
 
-            logger.LogInformation("Generated PDF: {Output}", request.OutputPath);
+            logger.LogInformation("Generated PDF: {Output}", request.Output.Path.Value);
             return CliExitCode.Success;
         }
         catch (OutputPublicationException ex)
         {
-            logger.LogError(ex, "Unable to publish output: {Output}", request.OutputPath);
+            logger.LogError(ex, "Unable to publish output: {Output}", request.Output.Path.Value);
             return CliExitCode.OutputUnavailable;
         }
         catch (OperationCanceledException)
@@ -43,7 +40,7 @@ internal sealed class PdfOverlayService(
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            logger.LogError(ex, "PDF processing failed: {Input}", request.InputPath);
+            logger.LogError(ex, "PDF processing failed: {Input}", request.Input.Path.Value);
             return CliExitCode.ProcessingFailed;
         }
     }

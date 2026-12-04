@@ -2,7 +2,7 @@
   <CodeCoverage>
     <ModulePaths>
       <Include>
-        <ModulePath>(^|.*[\\/])OverlayPDF\.dll$</ModulePath>
+        <ModulePath>(^|.*[\\/])OverlayPDF(\.(Domain|Application|Infrastructure))?\.dll$</ModulePath>
       </Include>
     </ModulePaths>
     <!-- Exclude only the SDK-generated regex source, not authored regex declarations or compiler-generated closures. -->

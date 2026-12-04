@@ -2,25 +2,30 @@ using iText.Kernel.Pdf;
 using iText.Signatures;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OverlayPDF.Application.StampExistingPdf;
+using OverlayPDF.Domain;
 using OverlayPDF.Utilities;
 
 namespace OverlayPDF;
 
 /// <summary>Applies stationery backgrounds to existing PDFs without replacing their pages or clipping their content.</summary>
-public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> options)
+public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> options) : IExistingPdfRenderer
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
+
+    void IExistingPdfRenderer.Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery) =>
+        MergePdfsWithTwoTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value);
 
     /// <summary>Stamps the first and continuation templates while retaining the source document's page geometry and document structures.</summary>
     public void MergePdfsWithTwoTemplates(string textPdfPath, string outputPdfPath,
         string firstTemplatePath, string continuationTemplatePath)
     {
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, textPdfPath, firstTemplatePath, continuationTemplatePath);
-        _overlayOptions.Validate();
-        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath));
+        var margins = _overlayOptions.ValidateLayout();
+        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath, margins));
     }
 
-    private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath)
+    private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath, PageMargins margins)
     {
         using var firstTemplate = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplate = new PdfDocument(new PdfReader(continuationTemplatePath));
@@ -40,8 +45,8 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
         var firstBackground = PdfStationeryTemplate.Import(firstTemplate, document);
         var continuationBackground = PdfStationeryTemplate.Import(continuationTemplate, document);
 
-        if (_overlayOptions.FirstPageTopMarginPoints > 0 || _overlayOptions.FirstPageBottomMarginPoints > 0 ||
-            _overlayOptions.ContinuationTopMarginPoints > 0 || _overlayOptions.ContinuationBottomMarginPoints > 0)
+        if (margins.FirstTop > 0 || margins.FirstBottom > 0 ||
+            margins.ContinuationTop > 0 || margins.ContinuationBottom > 0)
             logger.LogWarning("Existing PDF content is preserved without translation or clipping. Top and bottom content margins apply only to Markdown.");
 
         for (var i = 1; i <= pageCount; i++)
@@ -54,10 +59,10 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
 
             if (i > 1 && _overlayOptions.AddPageNumbers)
             {
-                if (_overlayOptions.LeftMarginPoints + _overlayOptions.RightMarginPoints >= geometry.VisibleWidth)
+                if (margins.Left + margins.Right >= geometry.VisibleWidth)
                     throw new InvalidDataException($"Page {i} has no usable page-number area.");
                 PdfPageRenderer.AddPageNumber(page, i, _overlayOptions.PageNumberAlignment,
-                    _overlayOptions.LeftMarginPoints, _overlayOptions.RightMarginPoints);
+                    margins.Left, margins.Right);
             }
 
             logger.LogInformation("Applied stationery to page {Page}", i);

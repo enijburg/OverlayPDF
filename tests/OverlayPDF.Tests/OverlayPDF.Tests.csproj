@@ -9,6 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OverlayPDF/OverlayPDF.csproj" />
+    <ProjectReference Include="../../src/OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
+    <ProjectReference Include="../../src/OverlayPDF.Application/OverlayPDF.Application.csproj" />
+    <ProjectReference Include="../../src/OverlayPDF.Infrastructure/OverlayPDF.Infrastructure.csproj" />
     <PackageReference Include="itext" />
     <PackageReference Include="itext.bouncy-castle-adapter" />
     <PackageReference Include="itext.pdfhtml" />

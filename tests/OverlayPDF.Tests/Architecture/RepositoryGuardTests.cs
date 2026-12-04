@@ -14,10 +14,13 @@ public sealed class RepositoryGuardTests
     {
         var root = FindRoot();
         List<string> violations = [];
-        string[] projects = ["src/OverlayPDF", "tests/OverlayPDF.Tests"];
+        string[] projects = ["src/OverlayPDF.Domain", "src/OverlayPDF.Application", "src/OverlayPDF.Infrastructure", "src/OverlayPDF", "tests/OverlayPDF.Tests"];
         foreach (var project in projects)
         {
             var directory = Path.Combine(root, project);
+            var projectName = Path.GetFileName(directory);
+            var projectFile = XDocument.Load(Path.Combine(directory, $"{projectName}.csproj"));
+            var rootNamespace = projectFile.Descendants("RootNamespace").SingleOrDefault()?.Value ?? projectName;
             foreach (var file in AuthoredFiles(directory, "*.cs"))
             {
                 var syntax = Parse(file);
@@ -25,7 +28,7 @@ public sealed class RepositoryGuardTests
                     continue;
 
                 var relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
-                var expected = string.Join(".", new[] { Path.GetFileName(directory) }.Concat(relative.Split('/').SkipLast(1)));
+                var expected = string.Join(".", new[] { rootNamespace }.Concat(relative.Split('/').SkipLast(1)));
                 var namespaces = syntax.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().ToArray();
                 if (namespaces.Length != 1 || namespaces[0] is not FileScopedNamespaceDeclarationSyntax ||
                     namespaces[0].Name.ToString() != expected)
@@ -54,33 +57,85 @@ public sealed class RepositoryGuardTests
     public void Projects_RespectReviewedDependencyGraph()
     {
         var root = FindRoot();
-        var paths = AuthoredFiles(root, "*.csproj").Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).Order().ToArray();
-        string[] expected = ["src/OverlayPDF/OverlayPDF.csproj", "tests/OverlayPDF.Tests/OverlayPDF.Tests.csproj"];
+        const string domain = "src/OverlayPDF.Domain/OverlayPDF.Domain.csproj";
+        const string application = "src/OverlayPDF.Application/OverlayPDF.Application.csproj";
+        const string infrastructure = "src/OverlayPDF.Infrastructure/OverlayPDF.Infrastructure.csproj";
+        const string cli = "src/OverlayPDF/OverlayPDF.csproj";
+        const string tests = "tests/OverlayPDF.Tests/OverlayPDF.Tests.csproj";
+
+        var expectedGraph = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            [domain] = [],
+            [application] = [domain],
+            [infrastructure] = [application, domain],
+            [cli] = [application, domain, infrastructure],
+            [tests] = [cli, application, domain, infrastructure]
+        };
+
+        var paths = AuthoredFiles(root, "*.csproj").Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).Order(StringComparer.Ordinal).ToArray();
+        var expected = expectedGraph.Keys.Order(StringComparer.Ordinal).ToArray();
         Assert.AreSequenceEqual(expected, paths);
 
         foreach (var path in paths)
         {
-            var project = XDocument.Load(Path.Combine(root, path));
-            var references = project.Descendants("ProjectReference").Select(node => (string?)node.Attribute("Include")).ToArray();
-            if (path.StartsWith("src/", StringComparison.Ordinal))
-            {
-                Assert.IsEmpty(references);
-                Assert.DoesNotContain(node =>
-                    ((string?)node.Attribute("Include"))?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true, project.Descendants("PackageReference"));
-            }
-            else
-            {
-                string[] expectedReferences = ["../../src/OverlayPDF/OverlayPDF.csproj"];
-                Assert.AreSequenceEqual(expectedReferences, references);
-                Assert.AreEqual("MSTest.Sdk", (string?)project.Root?.Attribute("Sdk"));
-            }
+            var fullPath = Path.Combine(root, path);
+            var project = XDocument.Load(fullPath);
+            var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidDataException("Project has no directory.");
+            var references = project.Descendants("ProjectReference")
+                .Select(node => (string?)node.Attribute("Include") ?? throw new InvalidDataException("Project reference has no Include."))
+                .Select(reference => Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(directory, reference))).Replace('\\', '/'))
+                .Order(StringComparer.Ordinal).ToArray();
 
-            Assert.DoesNotContain(node => node.Attribute("Version") is not null || node.Element("Version") is not null, project.Descendants("PackageReference"));
+            Assert.AreSequenceEqual(expectedGraph[path].Order(StringComparer.Ordinal).ToArray(), references, path);
+
+            var packages = project.Descendants("PackageReference").ToArray();
+            Assert.DoesNotContain(node => node.Attribute("Version") is not null || node.Element("Version") is not null, packages);
+            if (path is domain or application)
+                Assert.IsEmpty(packages, "Domain and application must not depend on external libraries.");
+            if (path == cli)
+                Assert.AreSequenceEqual<string?>(["Microsoft.Extensions.Hosting"], packages.Select(node => (string?)node.Attribute("Include")).ToArray());
+            if (path != tests)
+                Assert.DoesNotContain(node => ((string?)node.Attribute("Include"))?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true, packages);
+            else
+                Assert.AreEqual("MSTest.Sdk", (string?)project.Root?.Attribute("Sdk"));
+
+            if (path == infrastructure)
+                Assert.AreEqual("OverlayPDF", project.Descendants("RootNamespace").Single().Value);
         }
 
         var solution = XDocument.Load(Path.Combine(root, "OverlayPDF.slnx"));
-        var solutionProjects = solution.Descendants("Project").Select(node => (string?)node.Attribute("Path")).Order().ToArray();
+        var solutionProjects = solution.Descendants("Project").Select(node => (string?)node.Attribute("Path")).Order(StringComparer.Ordinal).ToArray();
         Assert.AreSequenceEqual(expected, solutionProjects);
+    }
+
+    [TestMethod]
+    public void CoreAndCli_DoNotUseRenderingLibraryNamespaces()
+    {
+        var root = FindRoot();
+        string[] projects = ["OverlayPDF.Domain", "OverlayPDF.Application", "OverlayPDF"];
+        List<string> violations = [];
+
+        foreach (var project in projects)
+        {
+            foreach (var file in AuthoredFiles(Path.Combine(root, "src", project), "*.cs"))
+            {
+                var syntax = Parse(file);
+                foreach (var node in syntax.DescendantNodes().Where(node => node is QualifiedNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax))
+                {
+                    var name = node.ToString();
+                    if (name.StartsWith("global::", StringComparison.Ordinal))
+                        name = name[8..];
+
+                    if (name is "iText" or "Markdig" ||
+                        name.StartsWith("iText.", StringComparison.Ordinal) ||
+                        name.StartsWith("Markdig.", StringComparison.Ordinal) ||
+                        (project != "OverlayPDF" && name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)))
+                        violations.Add($"{file}: {name}");
+                }
+            }
+        }
+
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
     }
 
     [TestMethod]

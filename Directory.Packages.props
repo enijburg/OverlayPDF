@@ -7,6 +7,8 @@
     <PackageVersion Include="itext.bouncy-castle-adapter" Version="9.8.1.1" />
     <PackageVersion Include="itext.pdfhtml" Version="6.3.4" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.0" />
     <!-- iText 9.4.0 depends on legacy DependencyModel 1.1.0; use the .NET 11 implementation backed by System.Text.Json. -->
     <PackageVersion Include="Microsoft.Extensions.DependencyModel" Version="11.0.0" />
     <PackageVersion Include="Markdig" Version="1.6.0" />

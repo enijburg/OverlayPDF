@@ -11,6 +11,8 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OverlayPDF.Application.GenerateMarkdownPdf;
+using OverlayPDF.Domain;
 using OverlayPDF.Utilities;
 using Path = System.IO.Path;
 
@@ -19,9 +21,15 @@ namespace OverlayPDF.Markdown;
 /// <summary>
 /// Generates PDF documents from markdown content.
 /// </summary>
-public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor markdownProcessor, ILogger<PdfGenerator> logger)
+public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor markdownProcessor, ILogger<PdfGenerator> logger) : IMarkdownPdfRenderer
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
+
+    void IMarkdownPdfRenderer.RenderStandalone(DocumentPath source, PdfOutput output) =>
+        GeneratePdfFromMarkdown(source.Value, output.Path.Value, PageSize.A4);
+
+    void IMarkdownPdfRenderer.RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery) =>
+        GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value);
 
     /// <summary>
     /// Generates a PDF from markdown content with template overlays applied during generation.
@@ -103,7 +111,7 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
 
     private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument)
     {
-        _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
+        var margins = _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
         // Read markdown
         var markdown = File.ReadAllText(markdownPath);
@@ -133,12 +141,12 @@ public class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownProcessor
         var fontFamily = _overlayOptions.DefaultFontFamily;
 
         // Convert points to pixels for CSS (1pt = 1.333px approximately, but we'll use pt directly in CSS)
-        var topMarginFirstPage = _overlayOptions.FirstPageTopMarginPoints;
-        var bottomMarginFirstPage = _overlayOptions.FirstPageBottomMarginPoints;
-        var topMarginContinuation = _overlayOptions.ContinuationTopMarginPoints;
-        var bottomMarginContinuation = _overlayOptions.ContinuationBottomMarginPoints;
-        var leftMargin = _overlayOptions.LeftMarginPoints;
-        var rightMargin = _overlayOptions.RightMarginPoints;
+        var topMarginFirstPage = margins.FirstTop;
+        var bottomMarginFirstPage = margins.FirstBottom;
+        var topMarginContinuation = margins.ContinuationTop;
+        var bottomMarginContinuation = margins.ContinuationBottom;
+        var leftMargin = margins.Left;
+        var rightMargin = margins.Right;
 
         var style = FormattableString.Invariant($$"""
                       <style>

@@ -2,12 +2,13 @@ using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas;
 using iText.Kernel.Pdf.Xobject;
+using OverlayPDF.Domain;
 
 namespace OverlayPDF.Utilities;
 
-internal readonly record struct PdfStationeryTemplate(PdfFormXObject Background, PdfPageGeometry Geometry)
+internal readonly record struct PdfStationeryTemplate(PdfFormXObject Background, PageGeometry Geometry)
 {
-    internal static PdfPageGeometry ReadGeometry(PdfDocument template)
+    internal static PageGeometry ReadGeometry(PdfDocument template)
     {
         if (template.GetNumberOfPages() != 1)
             throw new InvalidDataException("Each stationery template must contain exactly one page.");

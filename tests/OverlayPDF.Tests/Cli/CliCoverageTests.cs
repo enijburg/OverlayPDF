@@ -18,7 +18,7 @@ public sealed class CliCoverageTests
         var arguments = CliArguments.Parse([option, "document.md"]);
 
         Assert.AreEqual("stationery", arguments.TemplateName);
-        Assert.AreEqual(Path.GetFullPath("document.md"), arguments.InputPath);
+        Assert.AreEqual(Path.GetFullPath("document.md"), arguments.Input.Path.Value);
         Assert.IsFalse(arguments.NoTemplate);
     }
 
@@ -26,7 +26,7 @@ public sealed class CliCoverageTests
     public void Parse_EndOfOptions_AllowsDashPrefixedFileName()
     {
         var arguments = CliArguments.Parse(["--", "-document.md"]);
-        Assert.AreEqual(Path.GetFullPath("-document.md"), arguments.InputPath);
+        Assert.AreEqual(Path.GetFullPath("-document.md"), arguments.Input.Path.Value);
     }
 
     [TestMethod]

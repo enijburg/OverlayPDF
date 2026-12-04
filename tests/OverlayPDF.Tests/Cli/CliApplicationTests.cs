@@ -48,9 +48,9 @@ public sealed class CliApplicationTests
 
             var request = CliRequest.Resolve(CliArguments.Parse([Path.Combine(directory.FullName, "document.md")]), configuration);
 
-            Assert.AreEqual(template, request.FirstTemplatePath);
-            Assert.AreEqual(template, request.ContinuationTemplatePath);
-            Assert.AreEqual(Path.Combine(directory.FullName, "document_stationery.pdf"), request.OutputPath);
+            Assert.AreEqual(template, request.Stationery?.First.Value);
+            Assert.AreEqual(template, request.Stationery?.Continuation.Value);
+            Assert.AreEqual(Path.Combine(directory.FullName, "document_stationery.pdf"), request.Output.Path.Value);
         }
         finally
         {

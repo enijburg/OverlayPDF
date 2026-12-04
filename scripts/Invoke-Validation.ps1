@@ -92,6 +92,12 @@ try {
                 if (-not (Test-Path $coverageFile)) { throw 'Missing coverage report.' }
                 [xml] $coverage = Get-Content $coverageFile -Raw
                 $coverageRoot = $coverage.DocumentElement
+                # A missing production assembly must not silently improve aggregate coverage.
+                $expectedCoveragePackages = @('OverlayPDF', 'OverlayPDF.Domain', 'OverlayPDF.Application', 'OverlayPDF.Infrastructure')
+                $coveredPackages = @($coverageRoot.packages.package | ForEach-Object { $_.name })
+                foreach ($package in $expectedCoveragePackages) {
+                    if ($package -notin $coveredPackages) { throw "Coverage report is missing production assembly '$package'." }
+                }
                 $validLines = [long] $coverageRoot.GetAttribute('lines-valid')
                 if ($validLines -le 0) { throw 'Coverage report contains no coverable lines.' }
                 $lineCoverage = 100.0 * [long] $coverageRoot.GetAttribute('lines-covered') / $validLines
