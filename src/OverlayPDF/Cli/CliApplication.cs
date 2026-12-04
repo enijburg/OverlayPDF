@@ -15,7 +15,7 @@ internal static class CliApplication
 {
     internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null)
     {
-        if (args.Length == 1 && args[0] is "--help" or "-h")
+        if (args is ["--help" or "-h"])
         {
             Console.WriteLine("Usage: OverlayPDF [--template NAME | --no-template] INPUT.md|INPUT.pdf");
             return CliExitCode.Success;

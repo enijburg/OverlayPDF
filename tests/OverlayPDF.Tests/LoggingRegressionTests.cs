@@ -64,8 +64,7 @@ public sealed class LoggingRegressionTests
                 return;
             }
 
-            Assert.Contains(entry => entry.Level == LogLevel.Debug &&
-                entry.Template == "AcroForm creation enabled due to signature blocks in markdown", logger.Entries);
+            Assert.Contains(entry => entry is { Level: LogLevel.Debug, Template: "AcroForm creation enabled due to signature blocks in markdown" }, logger.Entries);
             var fontLog = logger.Entries.Single(entry => entry.Template == "Registered fonts from directory: {FontsDir}");
             Assert.AreEqual(fonts, fontLog.Properties["FontsDir"]);
             var outlineLog = logger.Entries.Single(entry => entry.Template == "Added {Count} outline entry/entries to PDF");
