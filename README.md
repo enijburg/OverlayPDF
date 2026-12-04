@@ -1,8 +1,8 @@
-﻿# OverlayPDF
+# OverlayPDF
 
-> A .NET 10 command-line tool for overlaying text PDFs with branded templates — and for converting Markdown to professionally styled PDFs with timelines, signature blocks, and flowcharts.
+> A .NET 11 command-line tool for overlaying text PDFs with branded templates — and for converting Markdown to professionally styled PDFs with timelines, signature blocks, and flowcharts.
 
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![iText](https://img.shields.io/badge/iText-9.4-0077C8)](https://itextpdf.com/)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
@@ -60,7 +60,7 @@ It also converts Markdown files directly to PDF, complete with template overlays
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
 
 ### Installation
 
@@ -70,7 +70,7 @@ git clone https://github.com/enijburg/OverlayPDF.git
 cd OverlayPDF
 
 # Build and publish
-dotnet publish -c Release
+dotnet publish src/OverlayPDF/OverlayPDF.csproj -c Release
 ```
 
 ### Usage
@@ -348,3 +348,15 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 ## Author
 
 **Ewart Nijburg** — [Troolean](https://troolean.com)
+
+## Development and validation
+
+The repository uses .NET SDK 11.0.100, C# 15, SDK analyzers, central NuGet package management, MSTest 4 and Microsoft.Testing.Platform.
+
+```powershell
+pwsh ./scripts/Invoke-Validation.ps1
+pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat
+pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
+```
+
+See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
