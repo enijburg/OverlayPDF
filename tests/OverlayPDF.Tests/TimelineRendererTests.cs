@@ -1,14 +1,15 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
-using Xunit;
 
 namespace OverlayPDF.Tests;
 
 /// <summary>
 /// Tests for TimelineRenderer SVG generation from timeline markup.
 /// </summary>
-public class TimelineRendererTests
+[TestClass]
+public sealed class TimelineRendererTests
 {
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithEmptyInput_ReturnsEmptyString()
     {
         // Arrange
@@ -18,10 +19,10 @@ public class TimelineRendererTests
         var result = renderer.GenerateTimelineSvg("");
 
         // Assert
-        Assert.Equal(string.Empty, result);
+        Assert.IsEmpty(result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithWhitespaceOnly_ReturnsEmptyString()
     {
         // Arrange
@@ -31,10 +32,10 @@ public class TimelineRendererTests
         var result = renderer.GenerateTimelineSvg("   \n\t  \r\n  ");
 
         // Assert
-        Assert.Equal(string.Empty, result);
+        Assert.IsEmpty(result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithBasicTimeline_GeneratesSvg()
     {
         // Arrange
@@ -50,7 +51,7 @@ section Planning
         var result = renderer.GenerateTimelineSvg(timeline);
 
         // Assert
-        Assert.NotEmpty(result);
+        Assert.IsNotEmpty(result);
         Assert.Contains("<svg", result);
         Assert.Contains("</svg>", result);
         Assert.Contains("Project Timeline", result);
@@ -59,7 +60,7 @@ section Planning
         Assert.Contains("Task 2", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithMultipleSections_GeneratesSvgWithAllSections()
     {
         // Arrange
@@ -86,7 +87,7 @@ section Phase 3
         Assert.Contains("Task C", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithMilestone_RendersMilestoneAsDiamond()
     {
         // Arrange
@@ -107,7 +108,7 @@ section Milestones
         Assert.Contains("class=\"milestone\"", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithDifferentDateFormats_ParsesCorrectly()
     {
         // Arrange
@@ -129,7 +130,7 @@ section Various Date Formats
         Assert.Contains("2025-01-01", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithHourDuration_CalculatesCorrectly()
     {
         // Arrange
@@ -150,7 +151,7 @@ section Short Tasks
         Assert.Contains("<rect", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithFloatingPointDuration_HandlesDecimalDays()
     {
         // Arrange
@@ -170,7 +171,7 @@ section Precise Durations
         Assert.Contains("<rect", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithNoTitle_GeneratesSvgWithoutTitle()
     {
         // Arrange
@@ -189,7 +190,7 @@ section Work
         Assert.Contains("<svg", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithDateFormatDirective_IgnoresDirective()
     {
         // Arrange
@@ -210,7 +211,7 @@ section Tasks
         // dateFormat directive should be ignored but not cause errors
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithAxisFormatDirective_IgnoresDirective()
     {
         // Arrange
@@ -229,7 +230,7 @@ section Tasks
         // axisFormat directive should be ignored but not cause errors
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithLongTimeRange_GeneratesSvgWithAppropriateScale()
     {
         // Arrange
@@ -250,7 +251,7 @@ section Long Project
         // Should handle long durations without errors
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithOverlappingTasks_RendersAllTasks()
     {
         // Arrange
@@ -272,7 +273,7 @@ section Parallel Work
         // All tasks should be rendered even if they overlap
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithSpecialCharactersInLabels_EscapesCorrectly()
     {
         // Arrange
@@ -292,7 +293,7 @@ section Special Characters
         Assert.Contains("&amp;", result); // & should be escaped
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithNoTasks_ReturnsErrorMessage()
     {
         // Arrange
@@ -309,7 +310,7 @@ section Empty Section
         Assert.Contains("No tasks parsed", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithMalformedTaskLine_SkipsMalformedTask()
     {
         // Arrange
@@ -330,7 +331,7 @@ section Mixed
         // Malformed line should be skipped
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_WithDefaultDuration_Uses1Day()
     {
         // Arrange
@@ -346,10 +347,10 @@ section Default Duration
         // Assert
         // Task with only 2 comma-separated parts should be skipped
         // (requires at least id, date, duration)
-        Assert.True(result.Contains("No tasks parsed") || result.Contains("<svg"));
+        Assert.IsTrue(result.Contains("No tasks parsed") || result.Contains("<svg"));
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateTimelineSvg_CompleteFunctionalExample_GeneratesCompleteTimeline()
     {
         // Arrange
