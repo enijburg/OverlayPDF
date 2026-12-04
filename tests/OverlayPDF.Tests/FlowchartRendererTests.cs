@@ -1,35 +1,36 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
-using Xunit;
 
 namespace OverlayPDF.Tests;
 
 /// <summary>
 /// Tests for FlowchartRenderer native Mermaid flowchart SVG generation.
 /// </summary>
-public class FlowchartRendererTests
+[TestClass]
+public sealed class FlowchartRendererTests
 {
-    [Fact]
+    [TestMethod]
     public void CanRender_WithFlowchartDefinition_ReturnsTrue()
     {
-        Assert.True(FlowchartRenderer.CanRender("flowchart LR\n    A --> B"));
-        Assert.True(FlowchartRenderer.CanRender("flowchart TD\n    A --> B"));
-        Assert.True(FlowchartRenderer.CanRender("flowchart TB\n    A --> B"));
-        Assert.True(FlowchartRenderer.CanRender("flowchart RL\n    A --> B"));
-        Assert.True(FlowchartRenderer.CanRender("flowchart BT\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("flowchart LR\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("flowchart TD\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("flowchart TB\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("flowchart RL\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("flowchart BT\n    A --> B"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CanRender_WithNonFlowchart_ReturnsFalse()
     {
-        Assert.False(FlowchartRenderer.CanRender("sequenceDiagram\n    A->>B: Hello"));
-        Assert.False(FlowchartRenderer.CanRender("gantt\n    title Test"));
-        Assert.False(FlowchartRenderer.CanRender(""));
-        Assert.False(FlowchartRenderer.CanRender("   "));
+        Assert.IsFalse(FlowchartRenderer.CanRender("sequenceDiagram\n    A->>B: Hello"));
+        Assert.IsFalse(FlowchartRenderer.CanRender("gantt\n    title Test"));
+        Assert.IsFalse(FlowchartRenderer.CanRender(""));
+        Assert.IsFalse(FlowchartRenderer.CanRender("   "));
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SimpleChain_LR_GeneratesSvg()
     {
         var renderer = new FlowchartRenderer();
@@ -52,7 +53,7 @@ public class FlowchartRendererTests
         Assert.Contains("Finalizers", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_WithStyles_AppliesColors()
     {
         var renderer = new FlowchartRenderer();
@@ -73,7 +74,7 @@ public class FlowchartRendererTests
         Assert.Contains("#7B68EE", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_WithEdgeLabels_RendersLabels()
     {
         var renderer = new FlowchartRenderer();
@@ -93,7 +94,7 @@ public class FlowchartRendererTests
         Assert.Contains("Destination", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_WithDashedEdge_RendersDashArray()
     {
         var renderer = new FlowchartRenderer();
@@ -108,7 +109,7 @@ public class FlowchartRendererTests
         Assert.Contains("optional", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_WithSubgraph_RendersGrouping()
     {
         var renderer = new FlowchartRenderer();
@@ -135,7 +136,7 @@ public class FlowchartRendererTests
         Assert.Contains("stroke-dasharray=\"6 3\"", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_TD_TreeLayout_GeneratesSvg()
     {
         var renderer = new FlowchartRenderer();
@@ -162,7 +163,7 @@ public class FlowchartRendererTests
         Assert.Contains("#4A90D9", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_WithMultiLineNodeText_RendersSeparateTextElements()
     {
         var renderer = new FlowchartRenderer();
@@ -180,7 +181,7 @@ public class FlowchartRendererTests
         Assert.Contains("destination: dest1", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_EmptyDefinition_ReturnsFallback()
     {
         var renderer = new FlowchartRenderer();
@@ -191,7 +192,7 @@ public class FlowchartRendererTests
         Assert.Contains("<pre>", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_ThickEdge_RendersThickerStroke()
     {
         var renderer = new FlowchartRenderer();
@@ -206,7 +207,7 @@ public class FlowchartRendererTests
         Assert.Contains("stroke-width=\"3\"", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_ArrowMarker_IsPresent()
     {
         var renderer = new FlowchartRenderer();
@@ -221,7 +222,7 @@ public class FlowchartRendererTests
         Assert.Contains("<marker id=\"fc-arrow\"", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_NoArrowEdge_OmitsMarker()
     {
         var renderer = new FlowchartRenderer();
@@ -236,7 +237,7 @@ public class FlowchartRendererTests
         Assert.DoesNotContain("marker-end", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_FullConfigExample_GeneratesValidSvg()
     {
         var renderer = new FlowchartRenderer();
@@ -272,7 +273,7 @@ public class FlowchartRendererTests
         Assert.Contains("stroke-dasharray=\"6 4\"", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SecurityPermissions_GeneratesValidSvg()
     {
         var renderer = new FlowchartRenderer();
@@ -306,14 +307,14 @@ public class FlowchartRendererTests
         Assert.Contains("#50C878", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void CanRender_CaseInsensitive_ReturnsTrue()
     {
-        Assert.True(FlowchartRenderer.CanRender("Flowchart LR\n    A --> B"));
-        Assert.True(FlowchartRenderer.CanRender("FLOWCHART TD\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("Flowchart LR\n    A --> B"));
+        Assert.IsTrue(FlowchartRenderer.CanRender("FLOWCHART TD\n    A --> B"));
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SubgraphLabel_IsNotClipped()
     {
         // Regression test: subgraph title labels used to extend above y=0,
@@ -334,13 +335,13 @@ public class FlowchartRendererTests
         Assert.Contains("<svg", result);
         Assert.Contains("Configuration File", result);
 
-        Assert.True(TryFindSubgraphRectY(result, out var yValue),
+        Assert.IsTrue(TryFindSubgraphRectY(result, out var yValue),
             "Subgraph background rect not found in SVG output.");
-        Assert.True(yValue >= 0,
+        Assert.IsGreaterThanOrEqualTo(0, yValue,
             $"Subgraph rect y={yValue} is negative – the title label would be clipped by the SVG viewport.");
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SubgraphLabel_InLrLayout_IsNotClipped()
     {
         // Same regression check for left-to-right layouts with subgraphs.
@@ -356,9 +357,9 @@ public class FlowchartRendererTests
 
         var result = renderer.RenderToSvg(definition);
 
-        Assert.True(TryFindSubgraphRectY(result, out var yValue),
+        Assert.IsTrue(TryFindSubgraphRectY(result, out var yValue),
             "Subgraph background rect not found in SVG output.");
-        Assert.True(yValue >= 0,
+        Assert.IsGreaterThanOrEqualTo(0, yValue,
             $"Subgraph rect y={yValue} is negative – the title label would be clipped by the SVG viewport.");
     }
 
@@ -379,7 +380,7 @@ public class FlowchartRendererTests
         return true;
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_FullPipelineFlow_GeneratesValidSvg()
     {
         // Diagram 1 from the issue: simple LR pipeline with all five styled nodes.
@@ -413,10 +414,10 @@ public class FlowchartRendererTests
         Assert.Contains("#50C878", result);
         Assert.Contains("#CD5C5C", result);
         // All five nodes are present as rect elements
-        Assert.Equal(5, Regex.Matches(result, @"<rect[^>]+rx=""4""").Count);
+        Assert.HasCount(5, Regex.Matches(result, @"<rect[^>]+rx=""4"""));
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_LR_SingleNodeLayers_AllNodesShareSameY()
     {
         // In a LR diagram where every layer has exactly one node the centering
@@ -443,12 +444,13 @@ public class FlowchartRendererTests
             })
             .ToList();
 
-        Assert.Equal(5, yValues.Count);
+        Assert.HasCount(5, yValues);
         // All five nodes must share the same Y (single-node layers → centering offset = 0).
-        Assert.All(yValues, y => Assert.Equal(yValues[0], y));
+        foreach (var y in yValues)
+            Assert.AreEqual(yValues[0], y);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_TD_SingleRootNode_IsCenteredOverWiderLeafLayer()
     {
         // When the root layer has one node and the leaf layer has many nodes,
@@ -479,7 +481,7 @@ public class FlowchartRendererTests
             })
             .ToList();
 
-        Assert.True(allRects.Count == 5, $"Expected 5 node rects, got {allRects.Count}");
+        Assert.HasCount(5, allRects, $"Expected 5 node rects, got {allRects.Count}");
 
         // The root node is the one at the smallest y value (layer 0 in TD layout).
         var rootRect = allRects.OrderBy(r => r.y).First();
@@ -492,11 +494,11 @@ public class FlowchartRendererTests
         var leafCx = (leafLeft + leafRight) / 2;
 
         // Root centre should be within 2 px of the leaf-layer centre.
-        Assert.True(Math.Abs(rootCx - leafCx) < 2,
+        Assert.IsLessThan(2, Math.Abs(rootCx - leafCx),
             $"Root centre x={rootCx:0.#} but leaf layer centre x={leafCx:0.#} – root is not centred.");
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_FullExtractorPluginDiagram_GeneratesValidSvg()
     {
         // Diagram 3 from the issue: Extractor.exe with built-in modules and plugins.
@@ -542,7 +544,7 @@ public class FlowchartRendererTests
         Assert.Contains("loads", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_CylinderNode_UsesCylinderSvgPath()
     {
         // The [(..)] Mermaid syntax must produce a cylinder (path + ellipse), not a rectangle.
@@ -565,7 +567,7 @@ public class FlowchartRendererTests
         Assert.DoesNotContain("(Database)", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_XsltDiagram_CylinderAndDiamondRendered()
     {
         // Full XSLT pipeline from the issue: verifies [(..)] cylinder and {..} diamond shapes.
@@ -611,7 +613,7 @@ public class FlowchartRendererTests
         Assert.Contains("Destination", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_NodeTextWithBackslash_EscapedAsXmlEntity()
     {
         // Backslashes in node text must be rendered as &#92; so that \< is never
@@ -630,10 +632,10 @@ public class FlowchartRendererTests
         Assert.Contains("&#92;", result);
         // The text content must not contain a raw backslash followed immediately by
         // the SVG closing tag (which would be misinterpreted as \< Markdown escape).
-        Assert.DoesNotMatch(@"\\</text>", result);
+        Assert.DoesNotMatchRegex(@"\\</text>", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_LongEdgeLabel_IsWordWrapped()
     {
         // Edge labels longer than EdgeLabelWrapChars should be split at a word boundary
@@ -656,7 +658,7 @@ public class FlowchartRendererTests
         Assert.DoesNotContain(">DataReader → DataSet → XML<", result);
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_EdgeLabelsRenderedAfterNodes()
     {
         // Edge labels must be rendered AFTER nodes in the SVG output so that
@@ -676,13 +678,13 @@ public class FlowchartRendererTests
         var lastNodePos = result.LastIndexOf("rx=\"4\"", StringComparison.Ordinal);
         var firstLabelPos = result.IndexOf("stroke=\"#ccc\"", StringComparison.Ordinal);
 
-        Assert.True(lastNodePos >= 0, "No node rect found.");
-        Assert.True(firstLabelPos >= 0, "No edge label rect found.");
-        Assert.True(firstLabelPos > lastNodePos,
+        Assert.IsGreaterThanOrEqualTo(0, lastNodePos, "No node rect found.");
+        Assert.IsGreaterThanOrEqualTo(0, firstLabelPos, "No edge label rect found.");
+        Assert.IsGreaterThan(lastNodePos, firstLabelPos,
             $"Edge label rect (pos {firstLabelPos}) must appear after last node rect (pos {lastNodePos}).");
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_XsltPipelineDiagram_BackslashAndLongLabelRenderedCorrectly()
     {
         // Full smoke test for the XSLT pipeline diagram from the issue:
@@ -710,7 +712,7 @@ public class FlowchartRendererTests
         Assert.Contains("<ellipse ", result);
         // Backslashes in node text are escaped as XML entities.
         Assert.Contains("&#92;", result);
-        Assert.DoesNotMatch(@"\\</text>", result);
+        Assert.DoesNotMatchRegex(@"\\</text>", result);
         // Long edge label is split (not one long line).
         Assert.Contains("DataReader", result);
         Assert.Contains("DataSet", result);
@@ -730,7 +732,7 @@ public class FlowchartRendererTests
         // to layer 1.  DB directly connects to SRC which connects to XSLT, so DB
         // correctly stays at layer 0.  XSL and PARAMS skip straight to XSLT (layer 2
         // in the forward pass), so the backward pass moves them to layer 1.
-        var xPositions = new Dictionary<string, double>();
+        Dictionary<string, double> xPositions = [];
         foreach (Match m in Regex.Matches(result, @"<text x=""([\d.]+)""[^>]*>([^<]+)</text>"))
         {
             var label = m.Groups[2].Value.Trim();
@@ -738,28 +740,26 @@ public class FlowchartRendererTests
             if (!xPositions.ContainsKey(label)) xPositions[label] = x;
         }
         // DB text center-x should be less than SRC, XSL, and PARAMS center-x.
-        Assert.True(xPositions["SQL Server"] < xPositions["Database Source"],
+        Assert.IsLessThan(xPositions["Database Source"], xPositions["SQL Server"],
             "DB must be in an earlier layer (smaller X) than SRC.");
-        Assert.True(xPositions["SQL Server"] < xPositions["orders-to-report.xslt"],
+        Assert.IsLessThan(xPositions["orders-to-report.xslt"], xPositions["SQL Server"],
             "DB must be in an earlier layer (smaller X) than XSL.");
-        Assert.True(xPositions["SQL Server"] < xPositions["Parameters"],
+        Assert.IsLessThan(xPositions["Parameters"], xPositions["SQL Server"],
             "DB must be in an earlier layer (smaller X) than PARAMS.");
         // SRC, XSL, PARAMS must all be in the same layer (same rect left-edge X).
         // Their text center-X values differ because nodes have different widths, but the
         // difference must be far smaller than one layer gap (~200 px).
         const double sameLayerTolerance = 60.0; // px – comfortably less than one layer gap
-        Assert.True(
-            Math.Abs(xPositions["Database Source"] - xPositions["orders-to-report.xslt"]) < sameLayerTolerance,
+        Assert.IsLessThan(sameLayerTolerance, Math.Abs(xPositions["Database Source"] - xPositions["orders-to-report.xslt"]),
             "SRC and XSL must be in the same layer column.");
-        Assert.True(
-            Math.Abs(xPositions["Database Source"] - xPositions["Parameters"]) < sameLayerTolerance,
+        Assert.IsLessThan(sameLayerTolerance, Math.Abs(xPositions["Database Source"] - xPositions["Parameters"]),
             "SRC and PARAMS must be in the same layer column.");
         // XSLT must be in a later layer than SRC/XSL/PARAMS.
-        Assert.True(xPositions["XSLT Conversion"] > xPositions["Database Source"],
+        Assert.IsGreaterThan(xPositions["Database Source"], xPositions["XSLT Conversion"],
             "XSLT must be in a later layer than SRC/XSL/PARAMS.");
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SkipLayerRootsNormalized_NoSkipEdges()
     {
         // When multiple root nodes (no predecessors) all feed into the same downstream
@@ -780,7 +780,7 @@ public class FlowchartRendererTests
 
         Assert.Contains("<svg", result);
 
-        var xPos = new Dictionary<string, double>();
+        Dictionary<string, double> xPos = [];
         foreach (Match m in Regex.Matches(result, @"<text x=""([\d.]+)""[^>]*>([^<]+)</text>"))
         {
             var label = m.Groups[2].Value.Trim();
@@ -789,19 +789,19 @@ public class FlowchartRendererTests
         }
 
         // X (Side) must be in the same layer as B (Middle), not in layer 0 with A (Start).
-        Assert.True(xPos.ContainsKey("Start") && xPos.ContainsKey("Middle") &&
+        Assert.IsTrue(xPos.ContainsKey("Start") && xPos.ContainsKey("Middle") &&
                     xPos.ContainsKey("End") && xPos.ContainsKey("Side"),
                     "All node labels must be present.");
-        Assert.True(xPos["Start"] < xPos["Middle"], "A must be before B.");
-        Assert.True(xPos["Middle"] < xPos["End"], "B must be before C.");
+        Assert.IsLessThan(xPos["Middle"], xPos["Start"], "A must be before B.");
+        Assert.IsLessThan(xPos["End"], xPos["Middle"], "B must be before C.");
         // Middle and Side are in the same layer; their text center-X values may differ
         // by up to one node-width difference, but must be much less than one layer gap.
-        Assert.True(Math.Abs(xPos["Middle"] - xPos["Side"]) < 60.0,
+        Assert.IsLessThan(60.0, Math.Abs(xPos["Middle"] - xPos["Side"]),
             $"Middle and Side must be in the same layer column (diff={Math.Abs(xPos["Middle"] - xPos["Side"]):F1}px).");
-        Assert.True(xPos["Side"] < xPos["End"], "X must be before C.");
+        Assert.IsLessThan(xPos["End"], xPos["Side"], "X must be before C.");
     }
 
-    [Fact]
+    [TestMethod]
     public void RenderToSvg_SingleNodeLayerAlignedWithNeighbors_LR()
     {
         // Single-node layers must be repositioned to align with the average Y-center
@@ -833,7 +833,7 @@ public class FlowchartRendererTests
             var svgHeight = double.Parse(
                 Regex.Match(result, @"height=""([\d.]+)""").Groups[1].Value,
                 System.Globalization.CultureInfo.InvariantCulture);
-            Assert.True(Math.Abs(y1 - y2) < svgHeight * 0.6,
+            Assert.IsLessThan(svgHeight * 0.6, Math.Abs(y1 - y2),
                 $"Edge from y={y1} to y={y2} is too steep relative to chart height {svgHeight}.");
         }
     }

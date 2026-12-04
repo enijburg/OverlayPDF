@@ -1,10 +1,9 @@
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Navigation;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OverlayPDF.Markdown;
-using Xunit;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests;
@@ -14,7 +13,8 @@ namespace OverlayPDF.Tests;
 /// Verifies that PDF bookmarks are created from markdown headings so that the
 /// TOC sidebar is populated and heading entries are navigable in PDF viewers.
 /// </summary>
-public class PdfGeneratorBookmarksTests
+[TestClass]
+public sealed class PdfGeneratorBookmarksTests
 {
     // Markdown with a two-level heading hierarchy so we can verify nesting and titles.
     private const string MarkdownWithHeadings = """
@@ -37,7 +37,7 @@ public class PdfGeneratorBookmarksTests
         Closing remarks.
         """;
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithHeadings_OutlineIsCreated()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("outline");
@@ -47,13 +47,13 @@ public class PdfGeneratorBookmarksTests
         {
             CreatePdfGenerator().GeneratePdfFromMarkdown(markdownPath, outputPdfPath, PageSize.A4);
 
-            Assert.True(File.Exists(outputPdfPath), "PDF file should be created");
+            Assert.IsTrue(File.Exists(outputPdfPath), "PDF file should be created");
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var outlines = pdfDoc.GetOutlines(false);
-            Assert.NotNull(outlines);
+            Assert.IsNotNull(outlines);
             var topLevel = outlines.GetAllChildren();
-            Assert.True(topLevel.Count > 0, "PDF outline should have at least one top-level entry");
+            Assert.IsNotEmpty(topLevel, "PDF outline should have at least one top-level entry");
         }
         finally
         {
@@ -61,7 +61,7 @@ public class PdfGeneratorBookmarksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithHeadings_OutlineTitlesMatchHeadings()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("titles");
@@ -86,7 +86,7 @@ public class PdfGeneratorBookmarksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithHeadings_OutlineIsHierarchical()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("hierarchy");
@@ -101,7 +101,7 @@ public class PdfGeneratorBookmarksTests
 
             // H1 "Document Title" should be at root level.
             var h1Entry = root.GetAllChildren().FirstOrDefault(o => o.GetTitle() == "Document Title");
-            Assert.NotNull(h1Entry);
+            Assert.IsNotNull(h1Entry);
 
             // H2 headings should be children of the H1 entry.
             var h2Titles = h1Entry.GetAllChildren().Select(o => o.GetTitle()).ToList();
@@ -120,7 +120,7 @@ public class PdfGeneratorBookmarksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void GeneratePdfFromMarkdown_WithHeadings_OutlineEntriesHaveDestinations()
     {
         var (markdownPath, outputPdfPath) = CreateTempPaths("dests");
@@ -132,17 +132,17 @@ public class PdfGeneratorBookmarksTests
 
             using var pdfDoc = new PdfDocument(new PdfReader(outputPdfPath));
             var allOutlines = CollectAllOutlines(pdfDoc.GetOutlines(false));
-            Assert.True(allOutlines.Count > 0, "Expected outline entries in PDF");
+            Assert.IsNotEmpty(allOutlines, "Expected outline entries in PDF");
 
             foreach (var outline in allOutlines)
             {
                 var dest = outline.GetDestination();
-                Assert.NotNull(dest);
+                Assert.IsNotNull(dest);
 
                 // Destinations must be explicit (PdfArray-backed) so they reference the
                 // correct page object directly.  A PdfString-backed destination leaves all
                 // bookmarks pointing to page 0, which is the bug this test guards against.
-                Assert.IsType<PdfExplicitDestination>(dest);
+                Assert.IsExactInstanceOfType<PdfExplicitDestination>(dest);
             }
         }
         finally
@@ -151,20 +151,20 @@ public class PdfGeneratorBookmarksTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void ExtractHeadings_ReturnsCorrectLevelsAndIds()
     {
         var headings = PdfGenerator.ExtractHeadings(MarkdownWithHeadings);
 
-        Assert.Equal(5, headings.Count);
-        Assert.Equal((1, "Document Title", "document-title"), headings[0]);
-        Assert.Equal((2, "Introduction", "introduction"), headings[1]);
-        Assert.Equal((2, "Overview", "overview"), headings[2]);
-        Assert.Equal((3, "Details", "details"), headings[3]);
-        Assert.Equal((2, "Conclusion", "conclusion"), headings[4]);
+        Assert.HasCount(5, headings);
+        Assert.AreEqual((1, "Document Title", "document-title"), headings[0]);
+        Assert.AreEqual((2, "Introduction", "introduction"), headings[1]);
+        Assert.AreEqual((2, "Overview", "overview"), headings[2]);
+        Assert.AreEqual((3, "Details", "details"), headings[3]);
+        Assert.AreEqual((2, "Conclusion", "conclusion"), headings[4]);
     }
 
-    [Fact]
+    [TestMethod]
     public void AddOutlines_EmptyHeadings_DoesNotCreateOutlineEntries()
     {
         var (_, outputPdfPath) = CreateTempPaths("empty");
@@ -182,7 +182,7 @@ public class PdfGeneratorBookmarksTests
             // No outlines should be present (root outline may exist but has no children).
             var outlines = pdfDoc.GetOutlines(false);
             var children = outlines?.GetAllChildren() ?? [];
-            Assert.Empty(children);
+            Assert.IsEmpty(children);
         }
         finally
         {
@@ -194,7 +194,7 @@ public class PdfGeneratorBookmarksTests
 
     private static List<string> CollectOutlineTitles(PdfOutline root)
     {
-        var result = new List<string>();
+        List<string> result = [];
         foreach (var child in root.GetAllChildren())
         {
             result.Add(child.GetTitle());
@@ -205,7 +205,7 @@ public class PdfGeneratorBookmarksTests
 
     private static List<PdfOutline> CollectAllOutlines(PdfOutline root)
     {
-        var result = new List<PdfOutline>();
+        List<PdfOutline> result = [];
         foreach (var child in root.GetAllChildren())
         {
             result.Add(child);
@@ -241,14 +241,13 @@ public class PdfGeneratorBookmarksTests
             ContinuationPageTemplate = "dummy.pdf"
         });
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
         var flowchartRenderer = new FlowchartRenderer();
-        var mermaidRenderer = new MermaidRenderer(loggerFactory.CreateLogger<MermaidRenderer>(), flowchartRenderer);
+        var mermaidRenderer = new MermaidRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<MermaidRenderer>.Instance, flowchartRenderer);
         var markdownProcessor = new MarkdownProcessor(
             new TimelineRenderer(),
             new SignatureBlockRenderer(),
             mermaidRenderer);
 
-        return new PdfGenerator(options, markdownProcessor, loggerFactory.CreateLogger<PdfGenerator>());
+        return new PdfGenerator(options, markdownProcessor, Microsoft.Extensions.Logging.Abstractions.NullLogger<PdfGenerator>.Instance);
     }
 }
