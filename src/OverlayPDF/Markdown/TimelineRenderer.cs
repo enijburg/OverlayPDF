@@ -81,7 +81,7 @@ public partial class TimelineRenderer
                 var durationToken = restParts.Length >= 3 ? restParts[2] : "1d";
 
                 if (DateTime.TryParseExact(dateToken, datePatterns, CultureInfo.InvariantCulture, DateTimeStyles.None, out var startDate) ||
-                    DateTime.TryParse(dateToken, out startDate))
+                    DateTime.TryParse(dateToken, CultureInfo.InvariantCulture, out startDate))
                 {
                     var durToken = durationToken.Trim();
                     var durLower = durToken.ToLowerInvariant();
