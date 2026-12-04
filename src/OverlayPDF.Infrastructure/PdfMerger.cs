@@ -9,7 +9,7 @@ using OverlayPDF.Utilities;
 namespace OverlayPDF;
 
 /// <summary>Applies stationery backgrounds to existing PDFs without replacing their pages or clipping their content.</summary>
-public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> options) : IExistingPdfRenderer
+public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> options) : IExistingPdfRenderer
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
@@ -47,7 +47,7 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
 
         if (margins.FirstTop > 0 || margins.FirstBottom > 0 ||
             margins.ContinuationTop > 0 || margins.ContinuationBottom > 0)
-            logger.LogWarning("Existing PDF content is preserved without translation or clipping. Top and bottom content margins apply only to Markdown.");
+            LogExistingPdfContentPreserved();
 
         for (var i = 1; i <= pageCount; i++)
         {
@@ -65,7 +65,13 @@ public class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOptions> op
                     margins.Left, margins.Right);
             }
 
-            logger.LogInformation("Applied stationery to page {Page}", i);
+            LogAppliedStationeryToPage(i);
         }
     }
+
+    [LoggerMessage(LogLevel.Warning, "Existing PDF content is preserved without translation or clipping. Top and bottom content margins apply only to Markdown.")]
+    partial void LogExistingPdfContentPreserved();
+
+    [LoggerMessage(LogLevel.Information, "Applied stationery to page {Page}")]
+    partial void LogAppliedStationeryToPage(int page);
 }
