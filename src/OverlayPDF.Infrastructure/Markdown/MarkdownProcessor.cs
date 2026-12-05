@@ -52,7 +52,7 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         foreach (var block in document.Descendants<CodeBlock>())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            literalSpans.Add(block.Span);
+            literalSpans.Add(GetLiteralCodeSpan(block, source));
 
             if (block is not FencedCodeBlock fence || fence.Parent != document ||
                 fence.ClosingFencedCharCount < fence.OpeningFencedCharCount ||
@@ -137,6 +137,21 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
                 _ => "<pre>Failed to render mermaid diagram</pre>"
             };
         }
+    }
+
+    private static SourceSpan GetLiteralCodeSpan(CodeBlock block, string source)
+    {
+        if (block is not FencedCodeBlock { ClosingFencedCharCount: 0 })
+            return block.Span;
+
+        // Markdig updates the fenced block's end span when it consumes a closing fence.
+        // For unclosed fences, use the last consumed line's original source position instead.
+        // Do not extend to EOF unconditionally: nested fences can end with their parent container.
+        var lastLineStart = block.Lines.Count > 0
+            ? block.Lines.Lines[block.Lines.Count - 1].Position
+            : block.Span.Start;
+        var lineEnd = source.IndexOf('\n', lastLineStart);
+        return new(block.Span.Start, (lineEnd >= 0 ? lineEnd : source.Length) - 1);
     }
 
     private static bool OverlapsLiteral(List<SourceSpan> spans, int start, int end, ref int index)

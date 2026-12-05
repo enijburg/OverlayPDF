@@ -12,6 +12,11 @@ public sealed class MarkdownDirectiveRobustnessTests
     [DataRow("~~~text\n[Date]\n----\n~~~")]
     [DataRow("    [Date]\n    ----")]
     [DataRow("```mermaid\nflowchart TD\nA-->B\n----")]
+    [DataRow("```mermaid\nflowchart TD\nA-->B\n----\n")]
+    [DataRow("```text\n[Date]")]
+    [DataRow("~~~signatures\n| Field | Manager |\n| --- | --- |\n| Name | [Date] |\n----")]
+    [DataRow("```text [Date]")]
+    [DataRow("> ```text\n> [Date]\n> ----")]
     [DataRow("```timeline example\nsection Work\nTask :t1, 2025-01-01, 1d\n```")]
     [DataRow("> ```mermaid\n> flowchart TD\n> A-->B\n> ```")]
     [DataRow("<pre>\n[Date]\n----\n</pre>")]
@@ -21,6 +26,19 @@ public sealed class MarkdownDirectiveRobustnessTests
 
         Assert.AreEqual(markdown.Replace("\n", Environment.NewLine), result.Text);
         Assert.IsFalse(result.HasSignatureBlocks);
+    }
+
+    [TestMethod]
+    public void ProcessMarkdown_UnclosedNestedFence_DoesNotProtectFollowingTopLevelContent()
+    {
+        const string literal = "> ```text\n> [Date]\n> ----";
+        var markdown = literal + "\n\nOutside [Date]\n\n----\n\nAfter";
+        var result = CreateProcessor().ProcessMarkdown(markdown);
+
+        Assert.Contains(literal.Replace("\n", Environment.NewLine), result);
+        Assert.Contains("Outside " + DateTime.Now.ToString("d"), result);
+        Assert.Contains("<div style=\"page-break-after: always;\"></div>", result);
+        Assert.Contains("After", result);
     }
 
     [TestMethod]
