@@ -63,7 +63,7 @@ Paths are explicit, normalized file locations. The client does not read CLI argu
 
 ## Dependency injection
 
-Use a generic host or the Microsoft.Extensions.DependencyInjection package in the consuming application:
+Use the .NET 11 dependency injection APIs in the consuming application, optionally through a generic host. Do not add explicit package references for Microsoft.Extensions assemblies already supplied by the target framework; NuGet reports these as redundant under .NET 11 package pruning.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
