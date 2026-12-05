@@ -8,6 +8,8 @@ internal sealed record CliTemplateSettings(TemplateName Name, PdfOverlayOptions 
     internal static CliTemplateSettings Resolve(CliArguments arguments, IConfiguration configuration, bool strict = false)
     {
         var root = configuration.GetSection(nameof(PdfOverlayOptions));
+        if (strict && root.Value is not null)
+            throw new InvalidOperationException($"Configuration section '{root.Path}' must be an object.");
         var templateName = arguments.NoTemplate ? "no_template" : arguments.TemplateName ?? CliTemplateCatalog.DefaultName(configuration);
 
         if (string.IsNullOrWhiteSpace(templateName))
@@ -28,9 +30,14 @@ internal sealed record CliTemplateSettings(TemplateName Name, PdfOverlayOptions 
             ContinuationPageTemplate = string.Empty,
             DefaultFontFamily = "sans-serif"
         };
-        if (strict && section.Value is not null)
-            throw new InvalidOperationException($"Configuration section '{section.Path}' must be an object.");
+        if (strict)
+            CliTemplateConfigurationShape.Validate(section, typeof(PdfOverlayOptions));
         section.Bind(options, binder => binder.ErrorOnUnknownConfiguration = strict);
+        if (strict && (options.MarkdownLayout is null || options.Metadata is null ||
+            options.MarkdownLayout.Structure is null || options.MarkdownLayout.DigitalSignatures is null ||
+            options.MarkdownLayout.Mermaid is null || options.MarkdownLayout.Heading1 is null ||
+            options.MarkdownLayout.Heading2 is null || options.MarkdownLayout.Heading3 is null))
+            throw new InvalidOperationException($"Configuration section '{section.Path}' contains a null required options object.");
         if (arguments.MetadataOverrides is { } metadata)
             options.Metadata = metadata.Apply(options.Metadata);
 

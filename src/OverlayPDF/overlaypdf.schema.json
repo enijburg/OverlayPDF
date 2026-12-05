@@ -1,0 +1,675 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OverlayPDF configuration",
+  "description": "Editor schema for canonical configuration keys. Runtime template preflight checks cross-field rules, paths and PDF geometry.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "DefaultTemplate": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "Logging": {
+      "type": "object"
+    },
+    "PdfOverlayOptions": {
+      "$ref": "#/$defs/TemplateCatalog"
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "MarkdownHeadingStyle": {
+      "type": "object",
+      "properties": {
+        "FontSizePoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Color": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "MarginTopPixels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "MarginBottomPixels": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "MarkdownStructureOptions": {
+      "type": "object",
+      "properties": {
+        "GenerateTableOfContents": {
+          "type": "boolean"
+        },
+        "TocMinimumHeadingLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "TocMaximumHeadingLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "TocPlacement": {
+          "type": "string",
+          "enum": [
+            "Beginning",
+            "AfterFirstHeading",
+            "Placeholder"
+          ]
+        },
+        "TocTitle": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "TocPageNumbers": {
+          "type": "boolean"
+        },
+        "TocPageBreakAfter": {
+          "type": "boolean"
+        },
+        "EnableCrossReferences": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DigitalSignatureOptions": {
+      "type": "object",
+      "properties": {
+        "WidthPercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "HeightPoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "BorderWidthPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "BorderColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "BackgroundColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "MermaidDiagramOptions": {
+      "type": "object",
+      "properties": {
+        "MaximumWidthPixels": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 4000
+        },
+        "MaximumHeightPixels": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 4000
+        },
+        "FontSizePixels": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 24
+        },
+        "NodeFillColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "StrokeColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "TextColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "AccentColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "BackgroundColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "MarkdownLayoutOptions": {
+      "type": "object",
+      "properties": {
+        "PageFormat": {
+          "type": "string",
+          "enum": [
+            "A4",
+            "A3",
+            "Letter",
+            "Legal",
+            "Custom"
+          ]
+        },
+        "Landscape": {
+          "type": "boolean"
+        },
+        "CustomWidthPoints": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "CustomHeightPoints": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "BodyFontSizePoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "BodyLineHeight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "BodyColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "Heading1": {
+          "$ref": "#/$defs/MarkdownHeadingStyle"
+        },
+        "Heading2": {
+          "$ref": "#/$defs/MarkdownHeadingStyle"
+        },
+        "Heading3": {
+          "$ref": "#/$defs/MarkdownHeadingStyle"
+        },
+        "Heading4": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkdownHeadingStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Heading5": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkdownHeadingStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Heading6": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkdownHeadingStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "NumberHeadings": {
+          "type": "boolean"
+        },
+        "TableFontSizePoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "TableCellPaddingPixels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "TableHeaderColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "TableHeaderBorderColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "TableHeaderBorderWidthPixels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "TableCellBorderColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "TableCellBorderWidthPixels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "StripeTableRows": {
+          "type": "boolean"
+        },
+        "TableEvenRowColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "CodeFontFamily": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "CodeFontSizePoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "CodeBackgroundColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "CodeBorderColor": {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+        },
+        "CodeBorderWidthPixels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Structure": {
+          "$ref": "#/$defs/MarkdownStructureOptions"
+        },
+        "DigitalSignatures": {
+          "$ref": "#/$defs/DigitalSignatureOptions"
+        },
+        "Mermaid": {
+          "$ref": "#/$defs/MermaidDiagramOptions"
+        },
+        "StylesheetPath": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "PageFormat": {
+                "const": "Custom"
+              }
+            },
+            "required": [
+              "PageFormat"
+            ]
+          },
+          "then": {
+            "properties": {
+              "CustomWidthPoints": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "CustomHeightPoints": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "CustomWidthPoints",
+              "CustomHeightPoints"
+            ]
+          },
+          "else": {
+            "properties": {
+              "CustomWidthPoints": {
+                "type": "null"
+              },
+              "CustomHeightPoints": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PdfMetadataOptions": {
+      "type": "object",
+      "properties": {
+        "Policy": {
+          "type": "string",
+          "enum": [
+            "Merge",
+            "Preserve",
+            "Replace"
+          ]
+        },
+        "Title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Author": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Subject": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Keywords": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "WriteXmp": {
+          "type": "boolean"
+        },
+        "CustomProperties": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+            "description": "Reserved PDF Info keys are rejected by runtime validation."
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 4096
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "Policy": {
+                "const": "Preserve"
+              }
+            },
+            "required": [
+              "Policy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "Title": {
+                "type": "null"
+              },
+              "Author": {
+                "type": "null"
+              },
+              "Subject": {
+                "type": "null"
+              },
+              "Keywords": {
+                "type": "null"
+              },
+              "WriteXmp": {
+                "const": false
+              },
+              "CustomProperties": {
+                "maxProperties": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PdfOverlayOptions": {
+      "type": "object",
+      "properties": {
+        "TemplateDirectory": {
+          "type": "string"
+        },
+        "FirstPageTemplate": {
+          "type": "string"
+        },
+        "ContinuationPageTemplate": {
+          "type": "string"
+        },
+        "FirstPageTopMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "FirstPageBottomMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ContinuationTopMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ContinuationBottomMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "LeftMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "RightMarginPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "FontsDirectory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "DefaultFontFamily": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "AddPageNumbers": {
+          "type": "boolean"
+        },
+        "PageNumberAlignment": {
+          "type": "string",
+          "enum": [
+            "Left",
+            "Center",
+            "Right"
+          ]
+        },
+        "MarkdownLayout": {
+          "$ref": "#/$defs/MarkdownLayoutOptions"
+        },
+        "Metadata": {
+          "$ref": "#/$defs/PdfMetadataOptions"
+        },
+        "NumberFirstPage": {
+          "type": "boolean"
+        },
+        "PageNumberStart": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "PageNumberFormat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\{page\\}"
+        },
+        "PageNumberFontSizePoints": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "PageNumberBottomOffsetPoints": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ExistingPdfTemplateFit": {
+          "type": "string",
+          "enum": [
+            "RequireMatchingPageGeometry",
+            "ScaleTemplateToFit"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "StationeryTemplate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/PdfOverlayOptions"
+        },
+        {
+          "type": "object",
+          "required": [
+            "TemplateDirectory",
+            "FirstPageTemplate",
+            "ContinuationPageTemplate"
+          ],
+          "properties": {
+            "TemplateDirectory": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "FirstPageTemplate": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "ContinuationPageTemplate": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      ]
+    },
+    "TemplateCatalog": {
+      "type": "object",
+      "properties": {
+        "no_template": {
+          "$ref": "#/$defs/PdfOverlayOptions"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/StationeryTemplate"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "^[^<>:\"/\\\\|?*\\x00-\\x1F]+$",
+        "not": {
+          "enum": [
+            ".",
+            ".."
+          ]
+        }
+      }
+    }
+  }
+}

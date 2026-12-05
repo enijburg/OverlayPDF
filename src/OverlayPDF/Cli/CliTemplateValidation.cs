@@ -16,12 +16,12 @@ internal static class CliTemplateValidation
         if (all)
         {
             output.WriteLine($"Default stationery template: {defaultName ?? "(none)"}");
-            if (configuration.GetSection(nameof(PdfOverlayOptions)).Value is not null)
+            if (configuration.GetSection("DefaultTemplate").GetChildren().Any())
             {
-                errors.WriteLine("FAIL PdfOverlayOptions: Expected a configuration object.");
+                errors.WriteLine("FAIL DefaultTemplate: Expected a stationery template name.");
                 failures++;
             }
-            if (defaultName is not null && !names.Contains(defaultName, StringComparer.OrdinalIgnoreCase))
+            else if (defaultName is not null && !names.Contains(defaultName, StringComparer.OrdinalIgnoreCase))
             {
                 errors.WriteLine($"FAIL DefaultTemplate: '{defaultName}' is not a configured stationery template.");
                 failures++;
