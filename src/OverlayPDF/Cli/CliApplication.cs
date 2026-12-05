@@ -39,6 +39,14 @@ internal static class CliApplication
                   -c, --config FILE.json  Use an explicit JSON configuration instead of appsettings.json.
                       --overwrite          Replace an existing output after successful rendering (default).
                       --no-overwrite       Fail if the destination already exists.
+                      --title VALUE        Override the document title.
+                      --author VALUE       Override the document author.
+                      --subject VALUE      Override the document subject.
+                      --keywords VALUE     Override the document keywords.
+                      --metadata-policy POLICY  Merge (default), preserve or replace descriptive metadata.
+                      --xmp                Create XMP metadata if missing.
+                      --no-xmp             Do not request a new XMP packet; retain existing XMP.
+                      --property NAME=VALUE  Set a custom document property (repeatable).
                       --list-templates     List configured stationery names and the default selection.
                   -h, --help               Show usage.
                 """);

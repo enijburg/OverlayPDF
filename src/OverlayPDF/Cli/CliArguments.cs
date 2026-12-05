@@ -10,7 +10,8 @@ internal sealed record CliArguments(
     bool OverwriteExisting = true,
     DocumentPath? ConfigurationFile = null,
     bool ListTemplates = false,
-    IReadOnlyList<DocumentInput>? CompositionInputs = null)
+    IReadOnlyList<DocumentInput>? CompositionInputs = null,
+    CliMetadataOverrides? MetadataOverrides = null)
 {
     internal DocumentInput Input => Document ?? throw new InvalidOperationException("This command has no input document.");
 
@@ -24,6 +25,7 @@ internal sealed record CliArguments(
         var noTemplate = false;
         var listTemplates = false;
         var compose = false;
+        CliMetadataOverrides metadata = new();
         var positionalOnly = false;
 
         for (var i = 0; i < args.Length; i++)
@@ -56,6 +58,31 @@ internal sealed record CliArguments(
                     case "--config" or "-c":
                         config = ReadOptionValue(args, ref i, separator, config, "--config");
                         break;
+                    case "--title":
+                        metadata.Title = ReadOptionValue(args, ref i, separator, metadata.Title, "--title");
+                        break;
+                    case "--author":
+                        metadata.Author = ReadOptionValue(args, ref i, separator, metadata.Author, "--author");
+                        break;
+                    case "--subject":
+                        metadata.Subject = ReadOptionValue(args, ref i, separator, metadata.Subject, "--subject");
+                        break;
+                    case "--keywords":
+                        metadata.Keywords = ReadOptionValue(args, ref i, separator, metadata.Keywords, "--keywords");
+                        break;
+                    case "--metadata-policy":
+                        if (metadata.Policy.HasValue)
+                            throw new ArgumentException("Specify only one metadata policy.");
+                        metadata.Policy = CliMetadataOverrides.ParsePolicy(ReadOptionValue(args, ref i, separator, null, "--metadata-policy"));
+                        break;
+                    case "--xmp" or "--no-xmp" when separator < 0:
+                        if (metadata.WriteXmp.HasValue)
+                            throw new ArgumentException("Specify only one XMP creation policy.");
+                        metadata.WriteXmp = option.Equals("--xmp", StringComparison.OrdinalIgnoreCase);
+                        break;
+                    case "--property":
+                        metadata.AddProperty(ReadOptionValue(args, ref i, separator, null, "--property"));
+                        break;
                     case "--no-template" when separator < 0:
                         noTemplate = true;
                         break;
@@ -82,7 +109,7 @@ internal sealed record CliArguments(
         var configurationFile = config is null ? null : DocumentPath.Create(config);
         if (listTemplates)
         {
-            if (inputs.Count != 0 || template is not null || noTemplate || output is not null || overwrite.HasValue || compose)
+            if (inputs.Count != 0 || template is not null || noTemplate || output is not null || overwrite.HasValue || compose || metadata.IsSpecified)
                 throw new ArgumentException("--list-templates may only be combined with --config.");
             return new(null, null, false, ConfigurationFile: configurationFile, ListTemplates: true);
         }
@@ -109,7 +136,8 @@ internal sealed record CliArguments(
             throw new ArgumentException("The output PDF cannot overwrite the input document.");
 
         return new(document, template, noTemplate, explicitOutput, overwriteExisting, configurationFile,
-            CompositionInputs: compose ? Array.AsReadOnly(documents) : null);
+            CompositionInputs: compose ? Array.AsReadOnly(documents) : null,
+            MetadataOverrides: metadata.IsSpecified ? metadata : null);
     }
 
     private static string ReadOptionValue(string[] args, ref int index, int separator, string? currentValue, string option)

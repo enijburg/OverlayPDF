@@ -79,6 +79,8 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
 
             LogAppliedStationeryToPage(i);
         }
+
+        PdfMetadataWriter.Apply(document, _overlayOptions.Metadata, cancellationToken);
     }
 
     [LoggerMessage(LogLevel.Warning, "Existing PDF content is preserved without translation or clipping. Top and bottom content margins apply only to Markdown.")]

@@ -128,6 +128,7 @@ public sealed class PdfDocumentComposer(IOptions<PdfOverlayOptions> options, Mar
 
             CompositionNavigation.AddOutlines(target, parts, cancellationToken);
             Decorate(target, firstTemplate, continuationTemplate, margins, cancellationToken);
+            PdfMetadataWriter.Apply(target, _options.Metadata, cancellationToken);
         }
         finally
         {
@@ -149,6 +150,7 @@ public sealed class PdfDocumentComposer(IOptions<PdfOverlayOptions> options, Mar
         var partOptions = _options with
         {
             AddPageNumbers = false,
+            Metadata = new(),
             FirstPageTopMarginPoints = firstPhysicalPart ? _options.FirstPageTopMarginPoints : _options.ContinuationTopMarginPoints,
             FirstPageBottomMarginPoints = firstPhysicalPart ? _options.FirstPageBottomMarginPoints : _options.ContinuationBottomMarginPoints,
             MarkdownLayout = _options.MarkdownLayout with
