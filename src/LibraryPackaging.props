@@ -1,7 +1,6 @@
 <Project>
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Version Condition="'$(Version)' == ''">1.0.0-preview.1</Version>
     <Authors>OverlayPDF contributors</Authors>
     <PackageProjectUrl>https://github.com/enijburg/OverlayPDF</PackageProjectUrl>
     <RepositoryUrl>https://github.com/enijburg/OverlayPDF</RepositoryUrl>

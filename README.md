@@ -41,6 +41,7 @@
   - [Visual PDF regression testing](#visual-pdf-regression-testing)
   - [Linux and WSL validation](#linux-and-wsl-validation)
   - [Library package validation](#library-package-validation)
+  - [Release packaging](#release-packaging)
   - [Coverage and performance](#coverage-and-performance)
 - [Roadmap](#roadmap)
 - [Acknowledgements](#acknowledgements)
@@ -86,6 +87,9 @@ It also generates standalone or branded PDFs from Markdown, with **timeline diag
 - Optional: compatible single-page stationery PDFs and local font files. PowerShell 7 is used by development scripts; Python and Poppler are required only for opt-in visual regression tests.
 
 ### Installation
+
+Local versioned distribution archives and a .NET tool package can be built with `scripts/Build-ReleasePackages.ps1`. See [release packaging](#release-packaging) and the [installation guide](docs/release/INSTALL.md). Native archives target Windows x64 or Linux x64 and require the .NET 11 runtime; the portable tool uses a compatible .NET SDK for installation. No public binary release or external package feed is implied by these instructions.
+
 
 ```bash
 # Clone the repository
@@ -147,6 +151,7 @@ dotnet OverlayPDF.dll --list-templates --config "configs/brand.json"
 | `--property NAME=VALUE` | Add or override a custom document property; repeatable. |
 | `--list-templates` | Print configured stationery names and default selection without opening documents or templates. May only be combined with `--config`. |
 | `--validate-templates` | Read-only template preflight. Validate all templates or select one using `--template NAME` or `--no-template`; accepts `--config`. |
+| `--version` | Print the application version without a source document or configuration. |
 | `-h`, `--help` | Show usage |
 
 Value options accept separate arguments or `--option=value` (including short forms). Use `--` before an input filename beginning with a hyphen. Overwrite options are mutually exclusive. Output paths must differ from the input, selected stationery, explicit configuration file and any stylesheet used during Markdown rendering; do not address inputs and destinations through filesystem aliases. Output publication remains staged and cancellation-aware.
@@ -796,13 +801,13 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #26](https://github.com/enijburg/OverlayPDF/pull/26), commit [6cd4385](https://github.com/enijburg/OverlayPDF/commit/6cd438558d48ad465d760098477cd14e65748ddc), merged into main on 2026-12-05 as `a5f2233`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #27](https://github.com/enijburg/OverlayPDF/pull/27), commit [0a20c2f](https://github.com/enijburg/OverlayPDF/commit/0a20c2fd74c4102c1eb5bd7aeaced16cf53c6158), merged into main on 2026-12-05 as `5108588`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 696/696 | 696/696 | All |
+| Tests passed | 706/706 | 706/706 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.87% | 96.87% | 95% |
+| Line coverage | 96.92% | 96.92% | 95% |
 | Branch coverage | 92.67% | 92.63% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
@@ -858,6 +863,25 @@ From a clean committed checkout, include the optional package gate when changing
 
 The gate packages the three library assemblies, inspects manifests and contents, restores and runs a separate .NET 11 package-only consumer, records its dependency inventory and archives the exact committed source. It uses an isolated NuGet cache and requires access to the configured public dependency source. Package artifacts and consumer output are retained beneath the validation report. No public publication is performed. Ordinary validation retains the existing test and coverage gates without an obligatory package restore.
 
+### Release packaging
+
+Build a complete local release candidate on each native x64 host using the shared default version in `Version.props` (currently `1.0.0-preview.1`):
+
+```powershell
+./scripts/Build-ReleasePackages.ps1
+```
+
+The output defaults to `artifacts/releases/<version>/<rid>` and must not already exist. An explicit `-Version` overrides the build and package version for that invocation. The candidate contains a Windows ZIP or Linux tar.gz, a portable `OverlayPDF.Tool` NuGet package, the three library and symbol packages, corresponding committed source, dependency inventory and available notices, a release manifest and SHA-256 checksums. The builder executes both the extracted native apphost and an independently installed tool, reuses library package validation, and publishes the local candidate directory only after successful checks. See the [release procedure](docs/release/RELEASE.md).
+
+Run the full gate on both hosts before approving a release packaging change:
+
+```powershell
+./scripts/Invoke-Validation.ps1 -IncludePublish -IncludeRelease
+./scripts/Invoke-WslTests.ps1 -IncludeVisualRegression -IncludeRelease
+```
+
+`-IncludeRelease` includes the library package checks; it does not duplicate them if `-IncludePackages` is also present. The existing validation floors are unchanged. The Windows and Linux reports contain separate native release sets for the same committed revision. Neither hashes nor the collected notices establish authenticity or complete license compliance. Review both reports and the resolved dependency licensing before external publication.
+
 ### Coverage and performance
 
 ```powershell
@@ -904,8 +928,9 @@ Completed milestones and planned engineering work:
 | PDF metadata and XMP | Complete ([PR #24](https://github.com/enijburg/OverlayPDF/pull/24)); 550 tests passed on Windows and WSL, with successful visual regression |
 | Extended native Mermaid support | Complete ([PR #25](https://github.com/enijburg/OverlayPDF/pull/25)); 654 tests passed on Windows and WSL, with successful visual regression |
 | Template authoring and validation | Complete ([PR #26](https://github.com/enijburg/OverlayPDF/pull/26)); 696 tests passed on Windows and WSL, with successful visual regression |
-| Reusable rendering library distribution | Implemented on feature branch; validation pending |
-| Versioned application release packaging | Planned |
+| Reusable rendering library distribution | Complete ([PR #27](https://github.com/enijburg/OverlayPDF/pull/27)); 706 tests passed on Windows and WSL, including library package and isolated consumer validation |
+| Versioned application release packaging | Implemented on feature branch; validation pending |
+| v1.0.0 release | Pending release validation, dependency licensing review and explicit publication decision |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

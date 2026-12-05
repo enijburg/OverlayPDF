@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -10,6 +11,16 @@ namespace OverlayPDF.Cli;
 
 internal static class CliApplication
 {
+    internal static string Version
+    {
+        get
+        {
+            var information = typeof(CliApplication).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?? throw new InvalidOperationException("The CLI assembly has no informational version.");
+            return information.InformationalVersion.Split('+', 2)[0];
+        }
+    }
+
     internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null,
         CancellationToken cancellationToken = default)
     {
@@ -17,12 +28,19 @@ internal static class CliApplication
         if (cancellationToken.IsCancellationRequested)
             return CliExitCode.Cancelled;
 
+        if (args is ["--version"])
+        {
+            Console.WriteLine(Version);
+            return CliExitCode.Success;
+        }
+
         if (args is ["--help" or "-h"])
         {
             Console.WriteLine("""
                 Usage: OverlayPDF [--template NAME | --no-template] [--output FILE.pdf] [--config FILE.json]
                                   [--overwrite | --no-overwrite] INPUT.md|INPUT.pdf
                        OverlayPDF --compose --output FILE.pdf [--template NAME | --no-template] INPUT INPUT [INPUT ...]
+                       OverlayPDF --version
                        OverlayPDF --list-templates [--config FILE.json]
                        OverlayPDF --validate-templates [--config FILE.json] [--template NAME | --no-template]
 
@@ -44,6 +62,7 @@ internal static class CliApplication
                       --property NAME=VALUE  Set a custom document property (repeatable).
                       --list-templates     List configured stationery names and the default selection.
                       --validate-templates Validate template configuration and assets without rendering an input.
+                      --version            Show the application version.
                   -h, --help               Show usage.
                 """);
             return CliExitCode.Success;

@@ -6,13 +6,17 @@ namespace OverlayPDF.Tests.Architecture;
 public sealed class LibraryPackagingTests
 {
     [TestMethod]
-    public void PackageProjects_ShareLicenseVersionAndRepositoryMetadataWithoutPackingTheCli()
+    public void PackageProjects_ShareLicenseVersionAndRepositoryMetadataWithOptInToolPacking()
     {
         var root = FindRoot();
         var props = XDocument.Load(Path.Combine(root, "src", "LibraryPackaging.props"));
         Assert.AreEqual("AGPL-3.0-only", props.Descendants("PackageLicenseExpression").Single().Value);
         Assert.AreEqual("true", props.Descendants("PackageRequireLicenseAcceptance").Single().Value);
-        Assert.AreEqual("1.0.0-preview.1", props.Descendants("Version").Single().Value);
+        var version = XDocument.Load(Path.Combine(root, "Version.props")).Descendants("OverlayPdfVersion").Single().Value;
+        Assert.IsNotEmpty(version);
+        Assert.IsEmpty(props.Descendants("Version"));
+        var build = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        Assert.Contains("Version.props", build.Descendants("Import").Select(node => (string?)node.Attribute("Project")));
         Assert.AreEqual("https://github.com/enijburg/OverlayPDF", props.Descendants("RepositoryUrl").Single().Value);
         Assert.AreEqual("snupkg", props.Descendants("SymbolPackageFormat").Single().Value);
 
@@ -31,6 +35,14 @@ public sealed class LibraryPackagingTests
 
         var cli = XDocument.Load(Path.Combine(root, "src", "OverlayPDF", "OverlayPDF.csproj"));
         Assert.AreEqual("false", cli.Descendants("IsPackable").Single().Value);
+        Assert.AreEqual("'$(PackOverlayPdfTool)' != 'true'", (string?)cli.Descendants("IsPackable").Single().Attribute("Condition"));
+        Assert.AreEqual("true", cli.Descendants("PackAsTool").Single().Value);
+        Assert.AreEqual("OverlayPDF.Tool", cli.Descendants("PackageId").Single().Value);
+        Assert.AreEqual("overlaypdf", cli.Descendants("ToolCommandName").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("CreateRidSpecificToolPackages").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("UseAppHost").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("SelfContained").Single().Value);
+        Assert.AreEqual("'$(PackOverlayPdfTool)' == 'true'", (string?)cli.Descendants("PackAsTool").Single().Parent?.Attribute("Condition"));
         Assert.IsTrue(File.Exists(Path.Combine(root, "LICENSE")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "docs", "library", "LICENSING.md")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "docs", "library", "PACKAGE_README.md")));

@@ -2,21 +2,18 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release',
-    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$')]
-    [string] $Version = '1.0.0-preview.1',
+    [string] $Version,
     [string] $OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'ReleaseCommon.ps1')
+$Version = Get-OverlayPdfVersion -Root $root -RequestedVersion $Version
 $work = $null
 Push-Location $root
 try {
-    $status = @(& git status --porcelain=v1 --untracked-files=normal)
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the working tree.' }
-    if ($status.Count -gt 0) { throw 'Package validation requires a clean committed working tree so binaries and corresponding source have the same revision.' }
-    $revision = (& git rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40,64}$') { throw 'Cannot identify the package revision.' }
+    $revision = Get-OverlayPdfRevision
     if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
         $OutputDirectory = Join-Path $root ('artifacts/packages/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     }
