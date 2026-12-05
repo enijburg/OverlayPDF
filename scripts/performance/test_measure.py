@@ -82,12 +82,22 @@ class MeasurementTests(unittest.TestCase):
     def test_environment_removes_document_overrides_and_disables_profile_by_default(self):
         with patch.dict("os.environ", {"OVERLAYPDF_PROFILE": "1", "Logging__LogLevel__Default": "Debug",
                                         "DOTNET_PdfOverlayOptions__DefaultFontFamily": "Bad", "COMPlus_gcServer": "1"}, clear=True):
-            env = environment(False)
-            self.assertNotIn("OVERLAYPDF_PROFILE", env)
-            self.assertNotIn("Logging__LogLevel__Default", env)
-            self.assertNotIn("DOTNET_PdfOverlayOptions__DefaultFontFamily", env)
-            self.assertEqual("1", env["COMPlus_gcServer"])
+            # Windows os.environ canonicalizes keys to uppercase; POSIX preserves spelling.
+            env = {key.casefold(): value for key, value in environment(False).items()}
+            self.assertNotIn("overlaypdf_profile", env)
+            self.assertNotIn("logging__loglevel__default", env)
+            self.assertNotIn("dotnet_pdfoverlayoptions__defaultfontfamily", env)
+            self.assertEqual("1", env["complus_gcserver"])
             self.assertEqual("1", environment(True)["OVERLAYPDF_PROFILE"])
+
+    def test_environment_preserves_uppercase_runtime_settings_and_filters_uppercase_overrides(self):
+        # Exercise Windows-style keys on POSIX as well as on Windows.
+        with patch.dict("os.environ", {"OVERLAYPDF_PROFILE": "1", "LOGGING__LOGLEVEL__DEFAULT": "Debug",
+                                        "DOTNET_PDFOVERLAYOPTIONS__DEFAULTFONTFAMILY": "Bad", "COMPLUS_GCSERVER": "1"}, clear=True):
+            env = environment(False)
+            self.assertEqual({"COMPLUS_GCSERVER": "1", "DOTNET_ENVIRONMENT": "Production",
+                              "DOTNET_CLI_TELEMETRY_OPTOUT": "1"}, env)
+            self.assertEqual(dict(env, OVERLAYPDF_PROFILE="1"), environment(True))
 
     def test_profile_requires_one_valid_record_and_all_expected_phases(self):
         with tempfile.TemporaryDirectory() as temp:
