@@ -15,16 +15,20 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
     void IExistingPdfRenderer.Stamp(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken) =>
-        MergePdfsWithTwoTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, cancellationToken);
+        MergePdfsWithTwoTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, output.OverwriteExisting, cancellationToken);
 
     /// <summary>Stamps the first and continuation templates while retaining the source document's page geometry and document structures.</summary>
     public void MergePdfsWithTwoTemplates(string textPdfPath, string outputPdfPath,
-        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default)
+        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default) =>
+        MergePdfsWithTwoTemplates(textPdfPath, outputPdfPath, firstTemplatePath, continuationTemplatePath, overwriteExisting: true, cancellationToken);
+
+    private void MergePdfsWithTwoTemplates(string textPdfPath, string outputPdfPath,
+        string firstTemplatePath, string continuationTemplatePath, bool overwriteExisting, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, textPdfPath, firstTemplatePath, continuationTemplatePath);
         var margins = _overlayOptions.ValidateLayout();
-        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath, margins, cancellationToken), cancellationToken);
+        AtomicPdfOutput.Write(outputPdfPath, staging => MergeCore(textPdfPath, staging, firstTemplatePath, continuationTemplatePath, margins, cancellationToken), overwriteExisting, cancellationToken);
     }
 
     private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath, PageMargins margins, CancellationToken cancellationToken)

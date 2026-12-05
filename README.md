@@ -114,7 +114,31 @@ dotnet OverlayPDF.dll --template template_1 "path/to/document.md"
 
 These commands work on both Windows and Linux from the publish directory. You can also invoke `OverlayPDF.exe` on Windows or `./OverlayPDF` on Linux directly.
 
-The output file is created beside the input with suffix `_<template-name>.pdf` (lowercase template name) or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input. `--no-template` is only valid for Markdown. Use `--help` for usage. Existing output is replaced only after a complete PDF has been generated and reopened successfully.
+By default the output file is created beside the input with suffix `_<template-name>.pdf` (lowercase template name) or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input for rendering. `--no-template` is only valid for Markdown.
+
+```bash
+# Explicit output and configuration
+dotnet OverlayPDF.dll --config "configs/brand.json" --template corporate --output "output/report.pdf" "report.md"
+
+# Protect an existing destination
+dotnet OverlayPDF.dll --no-template --output "report.pdf" --no-overwrite "report.md"
+
+# Discover available templates without rendering
+dotnet OverlayPDF.dll --list-templates --config "configs/brand.json"
+```
+
+| Option | Behavior |
+|---|---|
+| `-t`, `--template NAME` | Select a named stationery template |
+| `--no-template` | Render Markdown without stationery |
+| `-o`, `--output FILE.pdf` | Explicit PDF path, relative to the working directory if not absolute. The parent directory must already exist. |
+| `-c`, `--config FILE.json` | Load an explicit JSON configuration instead of the default host configuration |
+| `--overwrite` | Replace existing output only after successful rendering and PDF validation (legacy default) |
+| `--no-overwrite` | Reject an existing destination, including one created during rendering; exit code 6 |
+| `--list-templates` | Print configured stationery names and default selection without opening documents or templates. May only be combined with `--config`. |
+| `-h`, `--help` | Show usage |
+
+Value options accept separate arguments or `--option=value` (including short forms). Use `--` before an input filename beginning with a hyphen. Overwrite options are mutually exclusive. Output paths must differ from the input, selected stationery, configured stylesheet and explicit configuration file; do not address inputs and destinations through filesystem aliases. Output publication remains staged and cancellation-aware.
 
 | Exit code | Meaning |
 |---:|---|
@@ -138,6 +162,8 @@ Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellat
 ## Configuration
 
 Edit `appsettings.json` beside the executable to define named template configurations. Set top-level `DefaultTemplate` to select the default. If omitted, the first configured stationery template is selected, excluding the reserved `no_template` section.
+
+With `--config`, the specified file replaces the default appsettings and environment configuration sources; missing or malformed configuration is an error. Relative `TemplateDirectory` and explicit `FontsDirectory` settings resolve against the configuration file's parent directory. For branded Markdown, stationery filenames and relative stylesheets resolve against the template directory, and its implicit `fonts` subdirectory remains the fallback. For standalone Markdown, a relative stylesheet resolves against the explicit configuration file's parent. Without `--config`, existing configuration and path-resolution behavior remains unchanged.
 
 ```json
 {
@@ -456,14 +482,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #18](https://github.com/enijburg/OverlayPDF/pull/18), commit [51d8006](https://github.com/enijburg/OverlayPDF/commit/51d8006578f1de632543cac4fef27053c000e8ca), merged into main on 2026-12-05 as `c138c06`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #19](https://github.com/enijburg/OverlayPDF/pull/19), commit [c1d4d30](https://github.com/enijburg/OverlayPDF/commit/c1d4d30a85a8e3ebf50bdde4fc70ed1d8c1a3f56), merged into main on 2026-12-05 as `da9218f`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 364/364 | 364/364 | All |
+| Tests passed | 387/387 | 387/387 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.01% | 96.01% | 95% |
-| Branch coverage | 92.78% | 92.78% | 90% |
+| Line coverage | 96.34% | 96.34% | 95% |
+| Branch coverage | 93.31% | 93.31% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -545,7 +571,8 @@ Completed milestones and planned engineering work:
 | Page-rendering optimization | Complete ([PR #16](https://github.com/enijburg/OverlayPDF/pull/16)); about 6 MiB less cumulative managed allocation for ordinary 100-page workloads, unchanged reference visuals |
 | PDF initialization profiling | Complete ([PR #17](https://github.com/enijburg/OverlayPDF/pull/17)); standard-font registration isolated as the dominant preparation allocation cost |
 | Standard-font program reuse | Complete ([PR #18](https://github.com/enijburg/OverlayPDF/pull/18)); 364 tests and 8 visual comparisons passed, 96.01% line and 92.78% branch coverage. About 4 MiB less cumulative managed allocation per Markdown conversion; latency impact inconclusive. |
-| Document layout configuration | Implemented on feature branch; validation pending |
+| Document layout configuration and validation progress | Complete ([PR #19](https://github.com/enijburg/OverlayPDF/pull/19)); 387 tests passed on Windows and WSL, with successful visual regression |
+| CLI usability | Implemented on feature branch; validation pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

@@ -2,13 +2,26 @@ using OverlayPDF.Domain;
 
 namespace OverlayPDF.Cli;
 
-internal sealed record CliArguments(DocumentInput Input, string? TemplateName, bool NoTemplate)
+internal sealed record CliArguments(
+    DocumentInput? Document,
+    string? TemplateName,
+    bool NoTemplate,
+    PdfOutput? ExplicitOutput = null,
+    bool OverwriteExisting = true,
+    DocumentPath? ConfigurationFile = null,
+    bool ListTemplates = false)
 {
+    internal DocumentInput Input => Document ?? throw new InvalidOperationException("This command has no input document.");
+
     internal static CliArguments Parse(string[] args)
     {
         string? input = null;
         string? template = null;
+        string? output = null;
+        string? config = null;
+        bool? overwrite = null;
         var noTemplate = false;
+        var listTemplates = false;
         var positionalOnly = false;
 
         for (var i = 0; i < args.Length; i++)
@@ -20,42 +33,59 @@ internal sealed record CliArguments(DocumentInput Input, string? TemplateName, b
                 continue;
             }
 
-            if (!positionalOnly && (arg.Equals("--template", StringComparison.OrdinalIgnoreCase) ||
-                arg.Equals("-t", StringComparison.OrdinalIgnoreCase)))
-            {
-                if (template is not null || i + 1 >= args.Length || args[i + 1].StartsWith('-'))
-                    throw new ArgumentException("Specify exactly one template name after --template or -t.");
-                template = args[++i];
-                continue;
-            }
-
-            if (!positionalOnly && (arg.StartsWith("--template=", StringComparison.OrdinalIgnoreCase) ||
-                arg.StartsWith("-t=", StringComparison.OrdinalIgnoreCase)))
-            {
-                if (template is not null)
-                    throw new ArgumentException("Specify only one template.");
-                template = arg[(arg.IndexOf('=') + 1)..];
-                continue;
-            }
-
-            if (!positionalOnly && (arg.Equals("--no-template", StringComparison.OrdinalIgnoreCase) ||
-                arg.Equals("--no-template=true", StringComparison.OrdinalIgnoreCase)))
-            {
-                noTemplate = true;
-                continue;
-            }
-
             if (!positionalOnly && arg.StartsWith('-'))
-                throw new ArgumentException($"Unknown option: {arg}.");
+            {
+                if (arg.Equals("--no-template=true", StringComparison.OrdinalIgnoreCase))
+                {
+                    noTemplate = true;
+                    continue;
+                }
+
+                var separator = arg.IndexOf('=');
+                var option = separator < 0 ? arg : arg[..separator];
+                switch (option.ToLowerInvariant())
+                {
+                    case "--template" or "-t":
+                        template = ReadOptionValue(args, ref i, separator, template, "--template");
+                        break;
+                    case "--output" or "-o":
+                        output = ReadOptionValue(args, ref i, separator, output, "--output");
+                        break;
+                    case "--config" or "-c":
+                        config = ReadOptionValue(args, ref i, separator, config, "--config");
+                        break;
+                    case "--no-template" when separator < 0:
+                        noTemplate = true;
+                        break;
+                    case "--list-templates" when separator < 0:
+                        listTemplates = true;
+                        break;
+                    case "--overwrite" or "--no-overwrite" when separator < 0:
+                        if (overwrite.HasValue)
+                            throw new ArgumentException("Specify only one overwrite policy.");
+                        overwrite = option.Equals("--overwrite", StringComparison.OrdinalIgnoreCase);
+                        break;
+                    default:
+                        throw new ArgumentException($"Unknown option: {arg}.");
+                }
+                continue;
+            }
+
             if (input is not null)
                 throw new ArgumentException("Specify exactly one input file.");
             input = arg;
         }
 
+        var configurationFile = config is null ? null : DocumentPath.Create(config);
+        if (listTemplates)
+        {
+            if (input is not null || template is not null || noTemplate || output is not null || overwrite.HasValue)
+                throw new ArgumentException("--list-templates may only be combined with --config.");
+            return new(null, null, false, ConfigurationFile: configurationFile, ListTemplates: true);
+        }
+
         if (string.IsNullOrWhiteSpace(input))
             throw new ArgumentException("No input file specified.");
-        if (template is not null && string.IsNullOrWhiteSpace(template))
-            throw new ArgumentException("The template name must not be empty.");
         if (template is not null && noTemplate)
             throw new ArgumentException("--template and --no-template cannot be combined.");
 
@@ -63,6 +93,32 @@ internal sealed record CliArguments(DocumentInput Input, string? TemplateName, b
         if (noTemplate && document.Kind != DocumentKind.Markdown)
             throw new ArgumentException("--no-template is supported only for Markdown inputs.");
 
-        return new(document, template, noTemplate);
+        var overwriteExisting = overwrite ?? true;
+        var explicitOutput = output is null ? null : PdfOutput.Create(output, overwriteExisting);
+        if (explicitOutput is not null &&
+            explicitOutput.Path.Value.Equals(document.Path.Value, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new ArgumentException("The output PDF cannot overwrite the input document.");
+
+        return new(document, template, noTemplate, explicitOutput, overwriteExisting, configurationFile);
+    }
+
+    private static string ReadOptionValue(string[] args, ref int index, int separator, string? currentValue, string option)
+    {
+        if (currentValue is not null)
+            throw new ArgumentException($"Specify only one {option} value.");
+
+        string value;
+        if (separator >= 0)
+            value = args[index][(separator + 1)..];
+        else
+        {
+            if (index + 1 >= args.Length || args[index + 1].StartsWith('-'))
+                throw new ArgumentException($"Specify a value after {option}.");
+            value = args[++index];
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException($"The {option} value must not be empty.");
+        return value;
     }
 }

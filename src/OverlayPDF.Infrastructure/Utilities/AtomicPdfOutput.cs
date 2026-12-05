@@ -17,11 +17,16 @@ internal static class AtomicPdfOutput
         }
     }
 
-    internal static void Write(string destination, Action<string> render, CancellationToken cancellationToken = default)
+    internal static void Write(string destination, Action<string> render, CancellationToken cancellationToken = default) =>
+        Write(destination, render, overwriteExisting: true, cancellationToken);
+
+    internal static void Write(string destination, Action<string> render, bool overwriteExisting, CancellationToken cancellationToken)
     {
         using var atomic = PerformanceDiagnostics.StartPhase("output.atomic");
         cancellationToken.ThrowIfCancellationRequested();
         var target = Path.GetFullPath(destination);
+        if (!overwriteExisting && (File.Exists(target) || Directory.Exists(target)))
+            throw new OutputPublicationException($"Output already exists: '{target}'.", new IOException("Overwriting is disabled."));
         var directory = Path.GetDirectoryName(target) ?? Directory.GetCurrentDirectory();
         var staging = Path.Combine(directory, $".overlaypdf-{Guid.NewGuid():N}.pdf");
         var ownsStaging = false;
@@ -62,7 +67,9 @@ internal static class AtomicPdfOutput
                 // This is the last cancellation checkpoint. Once the rename succeeds, publication is complete.
                 cancellationToken.ThrowIfCancellationRequested();
                 // Both paths are in the same directory: never truncate the destination in place.
-                File.Move(staging, target, overwrite: true);
+                // The no-overwrite policy must also be enforced here: another process may
+                // have created the destination after the initial existence check.
+                File.Move(staging, target, overwrite: overwriteExisting);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

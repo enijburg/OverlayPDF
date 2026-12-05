@@ -32,23 +32,27 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     {
         cancellationToken.ThrowIfCancellationRequested();
         var geometry = _overlayOptions.MarkdownLayout.ResolveStandaloneGeometry();
-        GeneratePdfFromMarkdown(source.Value, output.Path.Value, new(geometry.Width, geometry.Height), cancellationToken);
+        GeneratePdfFromMarkdown(source.Value, output.Path.Value, new(geometry.Width, geometry.Height), output.OverwriteExisting, cancellationToken);
     }
 
     void IMarkdownPdfRenderer.RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken) =>
-        GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, cancellationToken);
+        GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, output.OverwriteExisting, cancellationToken);
 
     /// <summary>
     /// Generates a PDF from markdown content with template overlays applied during generation.
     /// This retains AcroForm fields, annotations and named destinations by stamping the generated document.
     /// </summary>
     public void GeneratePdfFromMarkdownWithTemplates(string markdownPath, string outputPdfPath,
-        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default)
+        string firstTemplatePath, string continuationTemplatePath, CancellationToken cancellationToken = default) =>
+        GeneratePdfFromMarkdownWithTemplates(markdownPath, outputPdfPath, firstTemplatePath, continuationTemplatePath, overwriteExisting: true, cancellationToken);
+
+    private void GeneratePdfFromMarkdownWithTemplates(string markdownPath, string outputPdfPath,
+        string firstTemplatePath, string continuationTemplatePath, bool overwriteExisting, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath, firstTemplatePath, continuationTemplatePath);
         EnsureStylesheetIsNotDestination(outputPdfPath);
-        AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath, cancellationToken), cancellationToken);
+        AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath, cancellationToken), overwriteExisting, cancellationToken);
     }
 
     private void ComposeTemplatedMarkdown(string markdownPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath,
@@ -121,12 +125,15 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     /// <summary>
     /// Generates a PDF from markdown content.
     /// </summary>
-    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize, CancellationToken cancellationToken = default)
+    internal void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize, CancellationToken cancellationToken = default) =>
+        GeneratePdfFromMarkdown(markdownPath, outputPdfPath, pageSize, overwriteExisting: true, cancellationToken);
+
+    private void GeneratePdfFromMarkdown(string markdownPath, string outputPdfPath, PageSize pageSize, bool overwriteExisting, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath);
         EnsureStylesheetIsNotDestination(outputPdfPath);
-        AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), cancellationToken);
+        AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), overwriteExisting, cancellationToken);
     }
 
     private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument, CancellationToken cancellationToken)
