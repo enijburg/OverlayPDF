@@ -156,6 +156,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         toHtml?.Stop();
         cancellationToken.ThrowIfCancellationRequested();
         using var prepare = PerformanceDiagnostics.StartPhase("pdf.prepare");
+        using var prepareHtml = PerformanceDiagnostics.StartPhase("pdf.prepare-html");
 
         // Apply CSS styling
         var fontFamily = _overlayOptions.DefaultFontFamily;
@@ -312,11 +313,16 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             html += sb.ToString();
         }
 
+        prepareHtml?.Stop();
+
         // Convert HTML to PDF using iText pdfHTML
+        using var createDocument = PerformanceDiagnostics.StartPhase("pdf.create-document");
         using var writer = new PdfWriter(outputPdfPath);
         using var pdf = new PdfDocument(writer);
         pdf.SetDefaultPageSize(pageSize);
+        createDocument?.Stop();
 
+        using var configureConverter = PerformanceDiagnostics.StartPhase("pdf.configure-converter");
         var converterProperties = new ConverterProperties();
         var baseDir = Path.GetDirectoryName(Path.GetFullPath(markdownPath)) ?? Directory.GetCurrentDirectory();
         converterProperties.SetBaseUri(baseDir);
@@ -330,10 +336,18 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             LogAcroFormEnabled();
         }
 
-        // Register fonts
-        var fontProvider = new FontProvider();
-        fontProvider.AddStandardPdfFonts();
+        configureConverter?.Stop();
 
+        // Keep construction separate from registration: either may perform first-use library initialization.
+        using var createFontProvider = PerformanceDiagnostics.StartPhase("pdf.create-font-provider");
+        var fontProvider = new FontProvider();
+        createFontProvider?.Stop();
+
+        using var standardFonts = PerformanceDiagnostics.StartPhase("pdf.register-standard-fonts");
+        fontProvider.AddStandardPdfFonts();
+        standardFonts?.Stop();
+
+        using var customFonts = PerformanceDiagnostics.StartPhase("pdf.register-custom-fonts");
         var fontsDir = _overlayOptions.FontsDirectory;
         if (string.IsNullOrEmpty(fontsDir) && !string.IsNullOrEmpty(_overlayOptions.TemplateDirectory))
         {
@@ -362,7 +376,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             }
         }
 
+        customFonts?.Stop();
+        using var assignFontProvider = PerformanceDiagnostics.StartPhase("pdf.assign-font-provider");
         converterProperties.SetFontProvider(fontProvider);
+        assignFontProvider?.Stop();
         prepare?.Stop();
 
         using var convert = PerformanceDiagnostics.StartPhase("pdf.html-convert");

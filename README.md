@@ -412,14 +412,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #15](https://github.com/enijburg/OverlayPDF/pull/15), commit [3063e6c](https://github.com/enijburg/OverlayPDF/commit/3063e6cee05b2dabb79902ffe3ba74207a64200f), merged into main on 2026-12-05 as `fb4f81c`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #16](https://github.com/enijburg/OverlayPDF/pull/16), commit [3ff95bc](https://github.com/enijburg/OverlayPDF/commit/3ff95bccc8958908ea322598fb7952e635c17455), merged into main on 2026-12-05 as `a691d81`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 337/337 | 337/337 | All |
+| Tests passed | 343/343 | 343/343 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 95.91% | 95.91% | 95% |
-| Branch coverage | 92.61% | 92.61% | 90% |
+| Line coverage | 95.93% | 95.93% | 95% |
+| Branch coverage | 92.68% | 92.68% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -485,7 +485,7 @@ pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 20 -P
 pwsh ./scripts/Measure-Performance.ps1 -Profiles Markdown,Stationery -SectionCounts 100 -Mode Profile
 ```
 
-Reports include JSON, CSV, raw profiles, logs, fixture hashes and revision/SDK information under `artifacts/performance`. Use `-Baseline PATH` with matching settings and host metadata to compare a previous successful report. The optional profiler is enabled only with `OVERLAYPDF_PROFILE=1`; it writes a single JSON record to stderr after the command completes. Inclusive phase allocations are not additive or peak memory measurements. No machine-dependent performance threshold is enforced. The first two Windows baseline runs on the same revision covered 13 scenarios, with 260 timing and 39 profiling samples per run. Median wall-clock variation reached approximately 14% even without source changes, while non-startup managed allocations varied by less than 0.7%. See [performance profiling workflow](docs/engineering/PERFORMANCE.md) for the recorded baseline and comparison methodology.
+Reports include JSON, CSV, raw profiles, logs, fixture hashes and revision/SDK information under `artifacts/performance`. Use `-Baseline PATH` with matching settings and host metadata to compare a previous successful report. The optional profiler is enabled only with `OVERLAYPDF_PROFILE=1`; it writes a single JSON record to stderr after the command completes. Inclusive phase allocations are not additive or peak memory measurements. No machine-dependent performance threshold is enforced. The first two Windows baseline runs on the same revision covered 13 scenarios, with 260 timing and 39 profiling samples per run. Median wall-clock variation reached approximately 14% even without source changes, while non-startup managed allocations varied by less than 0.7%. The subsequent page-rendering optimization passed all mandatory gates and saved approximately 6 MiB of cumulative managed allocations per ordinary 100-page fixture. The incremental control is the validated PR #16 revision. See [performance profiling workflow](docs/engineering/PERFORMANCE.md) for the recorded baseline and comparison methodology.
 
 ## Roadmap
 
@@ -498,8 +498,9 @@ Completed milestones and planned engineering work:
 | Pinned-reference visual regression | Complete ([PR #13](https://github.com/enijburg/OverlayPDF/pull/13)) |
 | Rendering robustness | Complete ([PR #14](https://github.com/enijburg/OverlayPDF/pull/14)) |
 | Performance profiling and repeatable throughput benchmarks | Complete ([PR #15](https://github.com/enijburg/OverlayPDF/pull/15)); Windows baseline and repeatability check passed |
-| Page-rendering optimization | Implemented on feature branch; validation and baseline comparison pending |
-| PDF initialization and conversion optimization | Planned, guided by phase measurements |
+| Page-rendering optimization | Complete ([PR #16](https://github.com/enijburg/OverlayPDF/pull/16)); about 6 MiB less cumulative managed allocation for ordinary 100-page workloads, unchanged reference visuals |
+| PDF initialization profiling | Implemented; subphase measurements pending |
+| PDF initialization and conversion optimization | Planned, guided by subphase and stack measurements |
 | Allocation and peak memory benchmarks | Managed allocation profiling implemented; peak/native memory measurement planned |
 | Native AOT compatibility investigation | Planned |
 

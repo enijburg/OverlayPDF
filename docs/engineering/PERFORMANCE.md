@@ -74,7 +74,14 @@ When enabled, the application writes a single line beginning `OVERLAYPDF_PROFILE
 | markdown.read | Source byte reading and decoding |
 | markdown.preprocess | Directives, date placeholders and literal-block handling |
 | markdown.to-html | Markdig pipeline, parse, headings and HTML generation |
-| pdf.prepare | CSS, destinations, writer, converter and fonts |
+| pdf.prepare | Inclusive CSS, destinations, writer, converter and font initialization |
+| pdf.prepare-html | CSS and hidden bookmark destination anchor construction |
+| pdf.create-document | PdfWriter, PdfDocument and default page geometry setup |
+| pdf.configure-converter | ConverterProperties, local resource retriever, base URI and optional AcroForm setting |
+| pdf.create-font-provider | FontProvider construction |
+| pdf.register-standard-fonts | Standard PDF font registration |
+| pdf.register-custom-fonts | Custom-font directory resolution, existence check and registration when present |
+| pdf.assign-font-provider | Attach the configured font provider to converter properties |
 | pdf.html-convert | pdfHTML conversion and resource failure check |
 | pdf.compose / pdf.stationery | Branded Markdown composition / stationery stamping |
 | pdf.finalize | Standalone PDF bookmarks and page numbers |
@@ -117,7 +124,26 @@ The second same-revision run varied from approximately 14% faster to 0.05% slowe
 
 All three renderer paths previously created a new Helvetica PdfFont for each continuation page. The document-scoped PdfPageRenderer now lazily creates the same font once per output PDF and reuses it for subsequent numbered pages. It is not a shared or static font cache: iText font resources belong to the document that writes them. No page-number font is created when there is no numbered page. The existing font settings, geometry, alignment, rotation handling, artifact marking and output publication semantics are unchanged. Repeated-document tests cover the actual emitted font reference and text in the reopened output.
 
-The additional `pdf.decorate-pages` phase isolates the page loop from read/write setup, outlines and close. It is present once per applicable render rather than once per page to avoid sampling overhead proportional to page count. Standalone Markdown only runs the loop when page numbering is enabled; branded Markdown and existing-PDF stamping also decorate pages with stationery. The new phase has no historical baseline; compare root allocations, uninstrumented wall time and the existing inclusive parent phases against the original reports. Keep the harness and fixture writer unchanged so the schema-2 baseline comparison remains compatible. The optimization is an experiment until the mandatory structural and visual gates pass and repeated measurements demonstrate an improvement; no savings are assumed from the number of font instances alone.
+The additional `pdf.decorate-pages` phase isolates the page loop from read/write setup, outlines and close. It is present once per applicable render rather than once per page to avoid sampling overhead proportional to page count. Standalone Markdown only runs the loop when page numbering is enabled; branded Markdown and existing-PDF stamping also decorate pages with stationery. The new phase has no historical baseline; compare root allocations, uninstrumented wall time and the existing inclusive parent phases against the original reports. Keep the harness and fixture writer unchanged so the schema-2 baseline comparison remains compatible. The optimization was validated in [PR #16](https://github.com/enijburg/OverlayPDF/pull/16) at `3ff95bccc8958908ea322598fb7952e635c17455`, merged as `a691d810ade285934b73946268955dc0e694d848`. All 343 tests passed on Windows and Ubuntu 24.04 WSL, with 95.93% line coverage, 92.68% branch coverage and eight exact visual matches. A full compatible Windows benchmark established the following cumulative allocation reductions against the second PR #15 control. Timing improvements still require repeated candidate measurements.
+
+| Configuration | Prior median ms | Optimized median ms | Prior allocated MiB | Optimized allocated MiB |
+|---|---:|---:|---:|---:|
+| Markdown 100 | 1476.8 | 1484.2 | 221.75 | 215.68 |
+| Stationery 100 | 1491.1 | 1518.8 | 248.74 | 242.68 |
+| Stamp 100 | 395.1 | 366.3 | 118.93 | 112.86 |
+| Rich 100 | 1726.9 | 1707.1 | 235.58 | 229.75 |
+
+The ordinary 100-page cases save about 6 MiB each; 10-page cases save about 0.5 MiB. Rich 1 allocations increased by 0.40 MiB, mostly within HTML conversion, whose allocation-stack cause remains unestablished. Page decoration is now a small proportion of the inclusive finalization/stamping allocation cost. Retain the successful PR #16 report as the incremental control, alongside both original PR #15 controls for cumulative comparisons.
+
+## PDF initialization investigation
+
+The PR #16 report shows a nearly fixed 21–22 MiB allocated in `pdf.prepare` across all Markdown workloads, including 21.40 MiB of the 31.71 MiB for one section. The measured preparation cost includes first-use initialization of any libraries invoked inside that phase. It cannot yet be attributed to font loading, document construction, or a particular allocation stack.
+
+Measure seven ordered, non-overlapping child phases under the existing inclusive `pdf.prepare` span (see phase table). Separate font-provider construction, standard registration, optional custom registration and converter assignment so they cannot mask one another. Custom-font setup includes the path-resolution and missing-directory case; it executes once per Markdown render even if no custom directory exists. Existing-PDF stamping and help-only startup must not record these phases. The profiling listener remains opt-in, with no document paths or text in phase records. Instrumentation does not change font registration order, fallback behavior, PDF writer settings, page geometry, resource retrieval, cancellation, or document lifetime.
+
+Use the same full benchmark settings and compare with the PR #16 incremental control. The benchmark runner, fixtures and schema remain unchanged: the new child phases are additive, and have no corresponding historical measurements. Compare the inclusive parent and root metrics, not individual new phase medians against nonexistent baselines. Do not interpret small instrumentation-related allocations or timing changes as optimization gains. A profile-only focused run can locate hot phases, but is not a compatible replacement for the full control settings.
+
+Once the child costs are known, inspect the measured expensive calls and use allocation-stack or CPU tracing if attribution remains unclear. Preserve the full standard-font set and optional configured fonts until evidence supports a semantics-preserving optimization. Never substitute a different font, omit required registration, reuse a document-bound font across documents, or alter the pinned visual reference solely for a performance result.
 
 ## Validation and follow-up
 
