@@ -152,7 +152,8 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var markdown = MarkdownSourceReader.Read(markdownPath, cancellationToken);
         read?.Stop();
         using var preprocess = PerformanceDiagnostics.StartPhase("markdown.preprocess");
-        var preprocessed = markdownProcessor.Preprocess(markdown, _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
+        var preprocessed = markdownProcessor.Preprocess(markdown, _overlayOptions.MarkdownLayout.DigitalSignatures,
+            _overlayOptions.MarkdownLayout.Mermaid, cancellationToken);
         preprocess?.Stop();
         var hasSignatureBlocks = preprocessed.HasSignatureBlocks;
         markdown = preprocessed.Text;

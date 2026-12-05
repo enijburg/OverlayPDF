@@ -95,6 +95,9 @@ public sealed record MarkdownLayoutOptions
     /// <summary>Widget appearance for explicitly requested digital signature fields.</summary>
     public DigitalSignatureOptions DigitalSignatures { get; set; } = new();
 
+    /// <summary>Appearance of extended native Mermaid diagrams; legacy flowcharts are unchanged.</summary>
+    public MermaidDiagramOptions Mermaid { get; set; } = new();
+
     /// <summary>Optional trusted stylesheet path; relative to the template directory or executable directory.</summary>
     public string? StylesheetPath { get; set; }
 
@@ -126,6 +129,7 @@ public sealed record MarkdownLayoutOptions
         _ = ResolveStandaloneGeometry();
         Structure.Validate();
         DigitalSignatures.Validate();
+        Mermaid.Validate();
         ValidatePositive(BodyFontSizePoints, nameof(BodyFontSizePoints));
         ValidatePositive(BodyLineHeight, nameof(BodyLineHeight));
         ValidateColor(BodyColor, nameof(BodyColor));

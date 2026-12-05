@@ -4,8 +4,8 @@ namespace OverlayPDF.Markdown;
 
 /// <summary>
 /// Renders Mermaid diagram definitions to inline SVG using native renderers.
-/// Flowchart diagrams are rendered via <see cref="FlowchartRenderer"/>.
-/// Unsupported diagram types are returned as preformatted HTML fallbacks.
+/// Flowcharts retain their original renderer; supported sequence, state, class, ER and Gantt subsets use extended native renderers.
+/// Unsupported diagram types or syntax are returned as preformatted HTML fallbacks.
 /// </summary>
 public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
 {
@@ -14,8 +14,12 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
     /// </summary>
     /// <param name="mermaidDefinition">The raw Mermaid markup (without the fenced code block delimiters).</param>
     /// <returns>An SVG element that can be embedded in HTML, or a <c>&lt;pre&gt;</c> fallback on failure.</returns>
-    public string RenderToSvg(string mermaidDefinition)
+    public string RenderToSvg(string mermaidDefinition) =>
+        RenderToSvg(mermaidDefinition, new(), CancellationToken.None);
+
+    internal string RenderToSvg(string mermaidDefinition, MermaidDiagramOptions options, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(mermaidDefinition))
             return string.Empty;
 
@@ -23,17 +27,42 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
         {
             try
             {
-                return FlowchartRenderer.RenderToSvg(mermaidDefinition);
+                var svg = FlowchartRenderer.RenderToSvg(mermaidDefinition);
+                cancellationToken.ThrowIfCancellationRequested();
+                return svg;
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 LogNativeFlowchartFailed(ex);
                 return FallbackHtml(mermaidDefinition);
             }
         }
 
-        LogUnsupportedDiagram();
-        return FallbackHtml(mermaidDefinition);
+        var kind = MermaidSource.Detect(mermaidDefinition, cancellationToken);
+        if (kind == MermaidKind.Unsupported)
+        {
+            LogUnsupportedDiagram();
+            return FallbackHtml(mermaidDefinition);
+        }
+
+        options.Validate();
+        try
+        {
+            var lines = MermaidSource.Read(mermaidDefinition, cancellationToken);
+            var svg = kind switch
+            {
+                MermaidKind.Sequence => MermaidSequenceRenderer.Render(lines, options, cancellationToken),
+                MermaidKind.Gantt => MermaidGanttRenderer.Render(lines, options, cancellationToken),
+                _ => MermaidRelationshipRenderer.Render(kind, lines, options, cancellationToken)
+            };
+            cancellationToken.ThrowIfCancellationRequested();
+            return svg;
+        }
+        catch (InvalidDataException ex)
+        {
+            LogInvalidDiagram(kind, ex.Message);
+            return FallbackHtml(mermaidDefinition);
+        }
     }
 
     private static string FallbackHtml(string mermaidDefinition) =>
@@ -42,6 +71,9 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
     [LoggerMessage(LogLevel.Warning, "Native flowchart rendering failed")]
     partial void LogNativeFlowchartFailed(Exception exception);
 
-    [LoggerMessage(LogLevel.Warning, "Unsupported Mermaid diagram type — only flowchart is supported natively")]
+    [LoggerMessage(LogLevel.Warning, "Unsupported Mermaid diagram type; native support is limited to flowchart, sequence, state, class, ER and Gantt subsets")]
     partial void LogUnsupportedDiagram();
+
+    [LoggerMessage(LogLevel.Warning, "Native Mermaid {DiagramKind} diagram cannot be rendered: {Reason}")]
+    partial void LogInvalidDiagram(MermaidKind diagramKind, string reason);
 }
