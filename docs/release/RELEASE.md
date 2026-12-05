@@ -1,6 +1,6 @@
 # Release candidate procedure
 
-The release builder creates local, unsigned, framework-dependent .NET 11 distribution artifacts on the native x64 host. It does not create Git tags, push packages, or publish a GitHub release. The current version remains an unpublished preview in Version.props.
+The release builder creates local, unsigned, framework-dependent .NET 11 distribution artifacts on the native x64 host. It does not create Git tags, push packages, or publish a GitHub release. The version in Version.props is the proposed, unpublished 1.0.0 release candidate. An unchanged version string alone does not signify public release approval.
 
 ## 1. Validate the committed revision
 
@@ -27,7 +27,7 @@ The release gate retains the complete candidate under the validation log directo
 ./scripts/Build-ReleasePackages.ps1
 ```
 
-Output defaults to artifacts/releases/<version>/<rid>. Use -OutputDirectory to choose a new directory. Existing output directories are not overwritten. Use -Version 1.0.0 for an explicitly chosen release version, or update Version.props in a separately reviewed release commit. The builder validates the normalized SemVer, requires clean committed source, passes the same version and revision to the CLI, tool and libraries, and checks that the installed CLI reports the expected version.
+Output defaults to artifacts/releases/<version>/<rid>. Use -OutputDirectory to choose a new directory. Existing output directories are not overwritten. Use the proposed 1.0.0 version from Version.props for final-version validation; an explicit -Version remains available for a different local candidate. The builder validates the normalized SemVer, requires clean committed source, passes the same version and revision to the CLI, tool and libraries, and checks that the installed CLI reports the expected version.
 
 Each native candidate contains:
 
@@ -49,10 +49,12 @@ The manifest records only the checks actually executed by the release builder; f
 
 Verify all manifest hashes and source revisions, then inspect representative rendered reports and the archive contents. Retain the complete Windows and Linux candidate reports, both with the same version and committed revision. When assembling a single cross-platform release, choose one host's validated portable tool and library package set; include the matching native archive from the other host, its notices and both validation records. Recompute the final distribution manifest and checksums for the selected files. Do not silently mix versions or imply byte-identical builds across different hosts.
 
+Follow the [release review checklist](REVIEW.md) and collect the actual Windows and Linux review evidence before approving the distribution. Do not mix the preview validation artifacts with the proposed final-version candidates.
+
 The collector lists the actual published runtime packages from deps.json, copies their nuspec metadata and available license/notice files, and records the upstream license expression or file reference and repository information. Missing metadata or notices require review. The inventory intentionally retains pending review status. It is not a complete license or source audit.
 
 ## 4. Approval and publication
 
 Before any public release or NuGet publication, review the actual resolved dependencies and all corresponding-source, license and notice obligations (including iText and pdfHTML). Complete the public distribution review, decide on signing/provenance if required, select the exact version, and approve release notes and artifacts. Ensure the source archive and any additional required upstream corresponding source remain available. The [licensing notes](../library/LICENSING.md) and [installation instructions](INSTALL.md) accompany the release.
 
-Do not release the same version with different package contents. Public publication and the v1.0.0 tag are separate, explicitly authorized actions.
+Review the [proposed release notes](RELEASE_NOTES_1.0.0.md). Do not release the same version with different package contents. Public publication and the v1.0.0 tag are separate, explicitly authorized actions.

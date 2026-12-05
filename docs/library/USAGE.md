@@ -5,7 +5,7 @@
 From a clean committed checkout with the .NET SDK in global.json and PowerShell 7:
 
 ```powershell
-./scripts/Build-LibraryPackages.ps1 -Version 1.0.0-preview.1 -OutputDirectory artifacts/packages/preview
+./scripts/Build-LibraryPackages.ps1 -OutputDirectory artifacts/packages/1.0.0
 ```
 
 The default version is read from the repository's `Version.props`; an explicit `-Version` overrides it for the entire local package set. The output must be new or empty. The script creates three aligned .NET 11 packages and their portable PDB symbol packages:
@@ -21,7 +21,7 @@ Reference OverlayPDF.Library only; NuGet resolves the other two. Preserve the pa
 Add the local folder as a NuGet package source in your consuming application's NuGet.Config. Keep NuGet.org (or an approved mirror) for third-party dependencies. Use package source mapping so OverlayPDF.* comes only from the intended feed.
 
 ```xml
-<PackageReference Include="OverlayPDF.Library" Version="1.0.0-preview.1" />
+<PackageReference Include="OverlayPDF.Library" Version="1.0.0" />
 ```
 
 ## Direct API
@@ -79,8 +79,8 @@ The registration uses existing logging if configured, otherwise a null logging f
 
 ## Contract
 
-The preview API uses the existing GenerateMarkdownPdfCommand, StampExistingPdfCommand, ComposeDocumentsCommand, DocumentInput, PdfOutput and StationeryTemplates types. It exposes no iText or Markdig types through the client facade. Existing lower-level renderer types remain available for source compatibility, but are not the recommended integration surface.
+The supported integration facade uses the existing GenerateMarkdownPdfCommand, StampExistingPdfCommand, ComposeDocumentsCommand, DocumentInput, PdfOutput and StationeryTemplates types. It exposes no iText or Markdig types through the client facade. Existing lower-level renderer types remain available for source compatibility, but are not the recommended integration surface.
 
 Calls are synchronous. Cancellation propagates as OperationCanceledException with the supplied token, not a CLI exit code. Publication failures propagate as OutputPublicationException; invalid settings, source documents and unsupported document structures propagate their underlying validation/processing exceptions. No output is published on a failed or cancelled render before the publication boundary. A successful atomic rename is successful even if cancellation arrives immediately afterward. Existing source and output protections remain subject to the documented filesystem limitations.
 
-The preview targets .NET 11 only. Full binary API compatibility is not promised before v1.0.0. The facade is the intended stable integration boundary for that release; no async/stream API, dependency isolation, universal thread-safety guarantee or Native AOT support is added. See [licensing](LICENSING.md) before distribution.
+The first stable API candidate targets .NET 11 only. The documented OverlayPdfClient facade and typed commands are the intended stable integration boundary for v1.0.0; the version remains unpublished until approval. Lower-level renderer and diagnostic internals are not a separate stable contract. No async/stream API, dependency isolation, universal thread-safety guarantee or Native AOT support is added. See [licensing](LICENSING.md) before distribution.

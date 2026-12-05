@@ -1,6 +1,6 @@
 # OverlayPDF .NET library
 
-Render Markdown to PDF, apply PDF stationery, compose ordered Markdown/PDF documents and validate template assets using a typed .NET 11 API. These preview packages use the repository's AGPLv3 license; iText and its add-ons have their own AGPL/commercial terms. Review [licensing](https://github.com/enijburg/OverlayPDF/blob/main/docs/library/LICENSING.md) before integrating them.
+Render Markdown to PDF, apply PDF stationery, compose ordered Markdown/PDF documents and validate template assets using a typed .NET 11 API. These packages use the repository's AGPLv3 license; iText and its add-ons have their own AGPL/commercial terms. Review [licensing](https://github.com/enijburg/OverlayPDF/blob/main/docs/library/LICENSING.md) before integrating them.
 
 Install the `OverlayPDF.Library` package from your local validated feed. Its `OverlayPDF.Application` and `OverlayPDF.Domain` dependencies provide the typed commands and document values. The CLI is not required.
 

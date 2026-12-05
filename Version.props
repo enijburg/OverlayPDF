@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <OverlayPdfVersion>1.0.0-preview.1</OverlayPdfVersion>
+    <OverlayPdfVersion>1.0.0</OverlayPdfVersion>
     <Version Condition="'$(Version)' == ''">$(OverlayPdfVersion)</Version>
   </PropertyGroup>
 </Project>

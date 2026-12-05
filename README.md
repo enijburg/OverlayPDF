@@ -42,6 +42,7 @@
   - [Linux and WSL validation](#linux-and-wsl-validation)
   - [Library package validation](#library-package-validation)
   - [Release packaging](#release-packaging)
+  - [v1.0.0 release preparation](#v100-release-preparation)
   - [Coverage and performance](#coverage-and-performance)
 - [Roadmap](#roadmap)
 - [Acknowledgements](#acknowledgements)
@@ -264,13 +265,13 @@ Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellat
 
 ## Use as a .NET library
 
-Build and validate the three preview NuGet packages from a clean committed checkout:
+Build and validate the three version-aligned NuGet packages from a clean committed checkout:
 
 ```powershell
-./scripts/Build-LibraryPackages.ps1 -Version 1.0.0-preview.1 -OutputDirectory artifacts/packages/preview
+./scripts/Build-LibraryPackages.ps1 -OutputDirectory artifacts/packages/1.0.0
 ```
 
-Add the resulting directory as a local NuGet feed, and reference `OverlayPDF.Library` version `1.0.0-preview.1` from a .NET 11 project. NuGet resolves the Application and Domain packages. No CLI process, generic host or appsettings file is required.
+Add the resulting directory as a local NuGet feed, and reference `OverlayPDF.Library` version `1.0.0` from a .NET 11 project. NuGet resolves the Application and Domain packages. No CLI process, generic host or appsettings file is required.
 
 ```csharp
 using OverlayPDF;
@@ -801,19 +802,20 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #27](https://github.com/enijburg/OverlayPDF/pull/27), commit [0a20c2f](https://github.com/enijburg/OverlayPDF/commit/0a20c2fd74c4102c1eb5bd7aeaced16cf53c6158), merged into main on 2026-12-05 as `5108588`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #28](https://github.com/enijburg/OverlayPDF/pull/28), commit [0e3ed5c](https://github.com/enijburg/OverlayPDF/commit/0e3ed5c5edaf45c55f2c21918980cbd51901b5a5), merged into main on 2026-12-05 as `6e9ca97`. These results used version `1.0.0-preview.1`; validation of the final-version candidate is still pending. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 706/706 | 706/706 | All |
+| Tests passed | 709/709 | 709/709 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.92% | 96.92% | 95% |
-| Branch coverage | 92.67% | 92.63% | 90% |
-| Validation gates | 11/11 | 12/12 | All selected |
+| Line coverage | 96.93% | 96.93% | 95% |
+| Branch coverage | 92.65% | 92.62% | 90% |
+| Validation gates | 13/13 | 14/14 | All selected |
 | Publish | Passed | Passed | When selected |
-| Visual regression | Not requested | 8/8 scenarios matched | All when selected |
+| Release packaging and installed consumer smoke tests | Passed | Passed | When selected |
+| Visual regression | Not requested | Passed | All when selected |
 
-All eight WSL scenarios matched the unchanged pinned reference exactly. Native Windows visual regression was not run for this baseline. The visual suite does not replace structural PDF tests or independent human review.
+The WSL visual regression gate passed against the unchanged pinned reference. Native Windows visual regression was not run for this baseline. The visual suite does not replace structural PDF tests or independent human review.
 
 ### Visual PDF regression testing
 
@@ -865,7 +867,7 @@ The gate packages the three library assemblies, inspects manifests and contents,
 
 ### Release packaging
 
-Build a complete local release candidate on each native x64 host using the shared default version in `Version.props` (currently `1.0.0-preview.1`):
+Build a complete local release candidate on each native x64 host using the shared default version in `Version.props` (currently the unpublished `1.0.0` candidate):
 
 ```powershell
 ./scripts/Build-ReleasePackages.ps1
@@ -881,6 +883,12 @@ Run the full gate on both hosts before approving a release packaging change:
 ```
 
 `-IncludeRelease` includes the library package checks; it does not duplicate them if `-IncludePackages` is also present. The existing validation floors are unchanged. The Windows and Linux reports contain separate native release sets for the same committed revision. Neither hashes nor the collected notices establish authenticity or complete license compliance. Review both reports and the resolved dependency licensing before external publication.
+
+### v1.0.0 release preparation
+
+The planned feature scope is complete. This branch proposes `1.0.0` as the first stable version, but it does not create a release or make packages public. See the [proposed release notes](docs/release/RELEASE_NOTES_1.0.0.md) and [release review](docs/release/REVIEW.md).
+
+Build and validate the final-version candidate on both native hosts before approving publication. The dependency review must use the generated artifact inventories rather than inferred package versions. The existing release packaging workflow retains the corresponding committed OverlayPDF source and available notices, but a separate review of upstream corresponding source, .NET apphost notices, the PDF producer/license metadata and the chosen distribution channels remains required.
 
 ### Coverage and performance
 
@@ -929,8 +937,8 @@ Completed milestones and planned engineering work:
 | Extended native Mermaid support | Complete ([PR #25](https://github.com/enijburg/OverlayPDF/pull/25)); 654 tests passed on Windows and WSL, with successful visual regression |
 | Template authoring and validation | Complete ([PR #26](https://github.com/enijburg/OverlayPDF/pull/26)); 696 tests passed on Windows and WSL, with successful visual regression |
 | Reusable rendering library distribution | Complete ([PR #27](https://github.com/enijburg/OverlayPDF/pull/27)); 706 tests passed on Windows and WSL, including library package and isolated consumer validation |
-| Versioned application release packaging | Implemented on feature branch; validation pending |
-| v1.0.0 release | Pending release validation, dependency licensing review and explicit publication decision |
+| Versioned application release packaging | Complete ([PR #28](https://github.com/enijburg/OverlayPDF/pull/28)); 709 tests passed on Windows and WSL, including native archive and installed tool checks |
+| v1.0.0 release | Proposed final-version candidate; final revision validation, artifact/licensing review and explicit publication decision pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 
