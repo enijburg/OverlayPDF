@@ -49,7 +49,7 @@ public sealed class CompositionNavigationTests
             "missing-string" => new PdfString("absent"),
             "invalid-dictionary" => new PdfDictionary(),
             "empty-array" => new PdfArray(),
-            _ => new PdfArray([new PdfNumber(99), PdfName.Fit])
+            _ => new PdfArray((IList<PdfObject>)[new PdfNumber(99), PdfName.Fit])
         };
 
         Assert.ThrowsExactly<InvalidDataException>(() => CompositionNavigation.Resolve(document, destination));
@@ -62,7 +62,7 @@ public sealed class CompositionNavigationTests
         using var source = new PdfDocument(new PdfWriter(sourceStream));
         source.AddNewPage();
         source.AddNewPage();
-        PdfArray array = new([new PdfNumber(1), PdfName.XYZ, new PdfNumber(120), new PdfNumber(500), PdfNull.PDF_NULL]);
+        PdfArray array = new((IList<PdfObject>)[new PdfNumber(1), PdfName.XYZ, new PdfNumber(120), new PdfNumber(500), PdfNull.PDF_NULL]);
         PdfDictionary dictionary = new();
         dictionary.Put(PdfName.D, array);
         using MemoryStream targetStream = new();
