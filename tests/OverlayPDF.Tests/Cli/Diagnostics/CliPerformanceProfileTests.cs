@@ -60,10 +60,12 @@ public sealed class CliPerformanceProfileTests
     }
 
     [TestMethod]
-    [DataRow("standalone")]
-    [DataRow("templated")]
-    [DataRow("stamp")]
-    public void Run_ProfilingEnabled_RecordsRenderingPhasesAndPublishedPageCount(string scenario)
+    [DataRow("standalone", false)]
+    [DataRow("standalone", true)]
+    [DataRow("templated", false)]
+    [DataRow("templated", true)]
+    [DataRow("stamp", false)]
+    public void Run_ProfilingEnabled_RecordsRenderingPhasesAndPublishedPageCount(string scenario, bool createFontDirectory)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-profile-");
         try
@@ -78,6 +80,10 @@ public sealed class CliPerformanceProfileTests
 
             PdfTestFixtures.CreatePdf(Path.Combine(directory.FullName, "first.pdf"), PageSize.A4);
             PdfTestFixtures.CreatePdf(Path.Combine(directory.FullName, "continuation.pdf"), PageSize.A4);
+            var fontsDirectory = Path.Combine(directory.FullName, "fonts");
+            if (createFontDirectory)
+                Directory.CreateDirectory(fontsDirectory);
+
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Logging:LogLevel:Default"] = "Warning",
@@ -85,8 +91,10 @@ public sealed class CliPerformanceProfileTests
                 ["PdfOverlayOptions:profile:FirstPageTemplate"] = "first.pdf",
                 ["PdfOverlayOptions:profile:ContinuationPageTemplate"] = "continuation.pdf",
                 ["PdfOverlayOptions:profile:DefaultFontFamily"] = "Helvetica",
+                ["PdfOverlayOptions:profile:FontsDirectory"] = fontsDirectory,
                 ["PdfOverlayOptions:profile:AddPageNumbers"] = "true",
                 ["PdfOverlayOptions:no_template:DefaultFontFamily"] = "Helvetica",
+                ["PdfOverlayOptions:no_template:FontsDirectory"] = fontsDirectory,
                 ["PdfOverlayOptions:no_template:AddPageNumbers"] = "true"
             }).Build();
             string[] args = scenario == "standalone" ? ["--no-template", input] : ["--template", "profile", input];
@@ -118,6 +126,9 @@ public sealed class CliPerformanceProfileTests
             {
                 Assert.Contains("pdf.stamp", names);
                 Assert.DoesNotContain("markdown.render", names);
+                Assert.DoesNotContain("pdf.prepare", names);
+                Assert.DoesNotContain("pdf.register-standard-fonts", names);
+                Assert.DoesNotContain("pdf.register-custom-fonts", names);
             }
             else
             {
@@ -126,6 +137,7 @@ public sealed class CliPerformanceProfileTests
                 Assert.Contains("markdown.to-html", names);
                 Assert.Contains("pdf.prepare", names);
                 Assert.Contains("pdf.html-convert", names);
+                AssertPreparationPhases(phases);
                 Assert.Contains(scenario == "standalone" ? "pdf.finalize" : "pdf.stationery", names);
             }
 
@@ -179,6 +191,30 @@ public sealed class CliPerformanceProfileTests
         }
 
         Assert.HasCount(4, roots);
+    }
+
+    private static void AssertPreparationPhases(JsonElement[] phases)
+    {
+        var prepare = phases.Single(phase => phase.GetProperty("name").GetString() == "pdf.prepare");
+        var conversion = phases.Single(phase => phase.GetProperty("name").GetString() == "pdf.html-convert");
+        var prepareId = prepare.GetProperty("id").GetString();
+        Assert.AreEqual(prepare.GetProperty("parentId").GetString(), conversion.GetProperty("parentId").GetString());
+
+        // The profiler returns spans in start order. These phases must be direct siblings,
+        // not accidentally nested within earlier work or within the HTML conversion.
+        string[] expected =
+        [
+            "pdf.prepare-html",
+            "pdf.create-document",
+            "pdf.configure-converter",
+            "pdf.create-font-provider",
+            "pdf.register-standard-fonts",
+            "pdf.register-custom-fonts",
+            "pdf.assign-font-provider"
+        ];
+        string?[] actual = [.. phases.Where(phase => phase.GetProperty("parentId").GetString() == prepareId)
+            .Select(phase => phase.GetProperty("name").GetString())];
+        Assert.AreSequenceEqual(expected, actual);
     }
 
     private static JsonDocument ReadProfile(StringWriter output)
