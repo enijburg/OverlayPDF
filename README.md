@@ -166,7 +166,7 @@ All standard Markdown features are supported through Markdig's advanced extensio
 
 ### Placeholders
 
-Text placeholders are replaced automatically during PDF generation:
+Text placeholders are replaced automatically during PDF generation, except inside literal code and raw HTML blocks. Ordinary fenced and indented code blocks, inline code and unclosed fences are preserved rather than interpreted as directives:
 
 | Placeholder | Replaced With |
 |---|---|
@@ -178,7 +178,7 @@ Document generated on [Date]
 
 ### Page Breaks
 
-Insert a manual page break by placing four or more hyphens on a line by themselves:
+Insert a manual page break by placing four or more hyphens on a line by themselves, outside literal code and raw HTML blocks:
 
 ```markdown
 Content on page 1
@@ -218,7 +218,7 @@ Launch :milestone, 2025-02-04, m
 | Task | `Label :id, start-date, duration` | `Design :p2, 2025-01-06, 7d` |
 | Milestone | `Label :id, date, m` | `Launch :m1, 2025-02-04, m` |
 
-Supported duration units: `d` (days, e.g. `5d`, `0.5d`), `h` (hours, e.g. `8h`), `m` (milestone).
+Supported duration units: `d` (days, e.g. `5d`, `0.5d`), `h` (hours, e.g. `8h`), `m` (milestone). Ordinary task durations must be positive, finite and have a representable end date. A missing duration defaults to one day; malformed task rows are skipped without invalidating the rest of the diagram. Long timelines scale to the available chart width.
 
 ### Signature Blocks
 
@@ -299,9 +299,15 @@ flowchart LR
 
 Unicode characters are retained in the Markdown source, including supplementary-plane characters, mathematical symbols, arrows, currencies, code examples and URLs. Glyph rendering depends on available fonts; configure `FontsDirectory` with suitable Unicode fonts when the standard PDF fonts do not contain the required glyphs. No global replacement with ASCII or UTF-16 surrogate entities is performed.
 
+### Markdown input and rendering limits
+
+Markdown source files are limited to 32 MiB before decoding. UTF-8 (with or without BOM), UTF-16 LE/BE with BOM, and UTF-32 LE/BE with BOM are supported. Invalid encoded text is rejected instead of silently substituting replacement characters. The byte limit is not a bound on total renderer memory or PDF output size.
+
+Custom `signatures`, `timeline` and `mermaid` directives are interpreted only in complete, top-level fenced blocks with a matching language identifier and no extra arguments. Backtick and tilde fences are supported. Other fences and literal code examples remain unchanged except for line-ending normalization. Signature field names retain their existing naming convention; repeated generated names receive deterministic suffixes (`_2`, `_3`, …) to keep fields independently fillable.
+
 ### External resources
 
-Embedded images and CSS may read regular local files within the input Markdown document directory and its subdirectories. Network URLs, UNC paths, directory escapes and symbolic links/reparse points in that root are rejected. Each retrieved file is limited to 16 MiB and cumulative retrieved files to 64 MiB per render. Policy violations prevent output publication. Ordinary hyperlinks are not fetched. Inline data URLs are handled separately by pdfHTML and are not covered by these external-file limits. This is a resource-access guard, not a sandbox for hostile files or concurrently modified directories.
+Embedded images and CSS may read regular local files within the input Markdown document directory and its subdirectories. Network URLs, UNC paths, directory escapes and symbolic links/reparse points in that root are rejected. Each retrieved file is limited to 16 MiB and cumulative retrieved files to 64 MiB per render. Missing, unreadable and policy-denied resources prevent output publication, even when the converter catches a retrieval exception. Locally retrieved PNG data must contain a valid basic IHDR header with positive dimensions and at most 40,000,000 pixels. This check is not a full PNG decoder or a decoded-pixel limit for every image format. Existing output remains untouched when rendering fails. Ordinary hyperlinks are not fetched. Inline data URLs are handled separately by pdfHTML and are not covered by these external-file limits. This is a resource-access guard, not a sandbox for hostile files or concurrently modified directories.
 
 ### Styling
 

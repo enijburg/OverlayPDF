@@ -15,7 +15,7 @@ public static partial class TimelineRenderer
     [GeneratedRegex(@"^(?i)(m|milestone)\d*$")]
     private static partial Regex MilestoneIdRegex();
 
-    [GeneratedRegex(@"([0-9]*\.?[0-9]+)")]
+    [GeneratedRegex(@"^([0-9]*\.?[0-9]+)\s*([dh]?)$", RegexOptions.CultureInvariant)]
     private static partial Regex NumberPatternRegex();
 
     /// <summary>
@@ -94,38 +94,40 @@ public static partial class TimelineRenderer
 
                     if (!isMilestone)
                     {
-                        // Try to extract a floating number
-                        var m = NumberPatternRegex().Match(durLower);
-                        if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var dd))
-                        {
-                            if (durLower.EndsWith('h'))
-                            {
-                                // interpret hours as fraction of a 24h day
-                                days = dd / 24.0;
-                            }
-                            else
-                            {
-                                days = dd; // days as-is
-                            }
-                        }
-                        else
-                        {
-                            // fallback: if token ends with 'h' but no number parsed, treat as 1 hour
-                            if (durLower.EndsWith('h')) days = 1.0 / 24.0;
-                        }
+                        var duration = NumberPatternRegex().Match(durLower);
+                        if (!duration.Success ||
+                            !double.TryParse(duration.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+                            continue;
+
+                        days = duration.Groups[2].Value == "h" ? value / 24.0 : value;
                     }
 
-                    currentTasks.Add(new(label, startDate, days, isMilestone));
+                    if (!double.IsFinite(days) || days <= 0 ||
+                        days > (DateTime.MaxValue - startDate).TotalDays)
+                        continue;
+
+                    // Reject a task whose end cannot be represented, rather than losing the entire diagram.
+                    DateTime endDate;
+                    try
+                    {
+                        endDate = startDate.AddDays(days);
+                    }
+                    catch (ArgumentOutOfRangeException)
+                    {
+                        continue;
+                    }
+
+                    currentTasks.Add(new(label, startDate, days, isMilestone, endDate));
                 }
             }
         }
 
         // Flatten tasks to determine date range
-        var allTasks = sections.SelectMany(s => s.Tasks.Select(t => (s.SectionTitle, t.Label, t.Start, t.DurationDays, t.IsMilestone))).ToList();
+        var allTasks = sections.SelectMany(s => s.Tasks).ToList();
         if (allTasks.Count == 0) return "<pre>No tasks parsed in timeline</pre>";
 
         var minDate = allTasks.Min(t => t.Start);
-        var maxEnd = allTasks.Max(t => t.Start.AddDays(t.DurationDays));
+        var maxEnd = allTasks.Max(t => t.End);
         var totalDaysDouble = Math.Max(1.0, (maxEnd - minDate).TotalDays);
 
         // SVG layout
@@ -133,7 +135,7 @@ public static partial class TimelineRenderer
         const int leftLabelWidth = 200;
         const int rightMargin = 20;
         const int timelineWidth = svgWidth - leftLabelWidth - rightMargin;
-        var dayWidth = Math.Max(1.0, timelineWidth / totalDaysDouble);
+        var dayWidth = timelineWidth / totalDaysDouble;
         const int rowHeight = 28;
         const int headerHeight = 40;
         var totalRows = sections.Sum(s => s.Tasks.Count) + sections.Count;
@@ -151,7 +153,7 @@ public static partial class TimelineRenderer
 
         // Draw axis (days)
         sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "<g transform=\"translate({0}, {1})\">", ToInv(leftLabelWidth), ToInv(headerHeight - 8)));
-        var totalDaysInt = (int)Math.Ceiling(totalDaysDouble);
+        var totalDaysInt = (int)Math.Floor(Math.Min(totalDaysDouble, (DateTime.MaxValue - minDate).TotalDays));
         var tickStep = totalDaysInt <= 31 ? 1 : Math.Max(1, (int)Math.Ceiling(totalDaysInt / 10.0));
         for (int d = 0; d <= totalDaysInt; d += tickStep)
         {
@@ -173,7 +175,7 @@ public static partial class TimelineRenderer
             foreach (var task in sec.Tasks)
             {
                 var x = leftLabelWidth + (task.Start - minDate).TotalDays * dayWidth;
-                var w = Math.Max(2.0, task.DurationDays * dayWidth);
+                var w = Math.Min(Math.Max(2.0, task.DurationDays * dayWidth), svgWidth - rightMargin - x);
                 var y = currentY - (rowHeight / 2.0);
 
                 // Label
@@ -209,5 +211,5 @@ public static partial class TimelineRenderer
 
     private sealed record TimelineSection(string SectionTitle, List<TimelineTask> Tasks);
 
-    private sealed record TimelineTask(string Label, DateTime Start, double DurationDays, bool IsMilestone);
+    private sealed record TimelineTask(string Label, DateTime Start, double DurationDays, bool IsMilestone, DateTime End);
 }

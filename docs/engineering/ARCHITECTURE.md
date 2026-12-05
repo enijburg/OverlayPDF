@@ -92,6 +92,12 @@ Features own their handler tests, infrastructure adapter regressions and feature
 
 The test project retains its assembly identity, package references, test runner and coverage settings. Moving tests changes fully qualified test names; update external test filters accordingly. The existing behavioral test methods and data rows are retained.
 
+## Rendering robustness boundary
+
+MarkdownSourceReader validates bounded source bytes and strict text encoding. MarkdownProcessor recognizes real, closed custom fences using Markdig source locations and applies edits against the original text, keeping literal code and raw HTML outside directive replacement. Its per-document signature field-name registry prevents duplicate generated form names. TimelineRenderer validates task durations and scales bars into the fixed viewport. LocalMarkdownResourceRetriever preserves its existing access and byte-limit policy, records I/O failures, and checks local PNG header dimensions before decoding. These responsibilities remain in Infrastructure; no new dependencies or application/domain responsibilities are introduced.
+
+The source and PNG limits are conservative fixed defaults (32 MiB and 40 million pixels respectively); they do not bound all renderer allocations or replace the third-party decoder's validation. Existing PDF publication remains atomic. See the [rendering robustness workflow](RENDERING_ROBUSTNESS.md).
+
 ## Visual regression boundary
 
 Visual comparisons are black-box CLI tests outside the production assemblies and the existing MSTest coverage suite. The standalone Python/Poppler harness under `scripts/visual-regression/` renders fixed synthetic fixtures against a pinned reference revision and the candidate on the same host. It retains per-page images and a machine-readable report. The optional validation step can also run inside the isolated WSL checkout, with reports copied back by the existing wrapper. The harness adds no production references, test project, or coverage exclusions. See [visual regression workflow](VISUAL_REGRESSION.md).

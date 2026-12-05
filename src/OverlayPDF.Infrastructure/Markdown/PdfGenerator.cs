@@ -120,15 +120,11 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         cancellationToken.ThrowIfCancellationRequested();
         var margins = _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
-        // Read markdown
-        var markdown = File.ReadAllText(markdownPath);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Check if markdown contains signature blocks (AcroForm fields needed)
-        var hasSignatureBlocks = markdown.Contains("```signatures", StringComparison.OrdinalIgnoreCase);
-
-        // Process markdown placeholders and special blocks
-        markdown = markdownProcessor.ProcessMarkdown(markdown, cancellationToken);
+        // Read and validate source bytes before handing them to the Markdown parser.
+        var markdown = MarkdownSourceReader.Read(markdownPath, cancellationToken);
+        var preprocessed = markdownProcessor.Preprocess(markdown, cancellationToken);
+        var hasSignatureBlocks = preprocessed.HasSignatureBlocks;
+        markdown = preprocessed.Text;
 
         // Convert markdown to HTML using Markdig.
         // UseAutoIdentifiers with GitHub mode must come BEFORE UseAdvancedExtensions so that
@@ -355,7 +351,17 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         converterProperties.SetFontProvider(fontProvider);
 
         cancellationToken.ThrowIfCancellationRequested();
-        HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
+        try
+        {
+            HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            // Keep the resource failure even when pdfHTML wraps it in a conversion exception.
+            resourceRetriever.ThrowIfDenied();
+            throw;
+        }
+
         resourceRetriever.ThrowIfDenied();
         // pdf is now closed by HtmlConverter — named destinations exist in the file.
 
