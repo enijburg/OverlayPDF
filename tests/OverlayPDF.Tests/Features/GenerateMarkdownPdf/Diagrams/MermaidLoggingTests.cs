@@ -15,8 +15,8 @@ public sealed class MermaidLoggingTests
         var logger = new RecordingLogger<MermaidRenderer>(enabled);
         var renderer = new MermaidRenderer(logger);
 
-        Assert.AreEqual("<pre>sequenceDiagram\nA-&gt;&gt;B: &lt;unsafe&gt;</pre>",
-            renderer.RenderToSvg("sequenceDiagram\nA->>B: <unsafe>"));
+        Assert.AreEqual("<pre>pie\n&lt;unsafe&gt;</pre>",
+            renderer.RenderToSvg("pie\n<unsafe>"));
 
         if (enabled)
         {

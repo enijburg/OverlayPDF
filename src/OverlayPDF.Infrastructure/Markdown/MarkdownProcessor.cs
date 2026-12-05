@@ -30,7 +30,11 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
     internal MarkdownPreprocessingResult Preprocess(string markdown, CancellationToken cancellationToken) =>
         Preprocess(markdown, new(), cancellationToken);
 
-    internal MarkdownPreprocessingResult Preprocess(string markdown, DigitalSignatureOptions digitalOptions, CancellationToken cancellationToken)
+    internal MarkdownPreprocessingResult Preprocess(string markdown, DigitalSignatureOptions digitalOptions, CancellationToken cancellationToken) =>
+        Preprocess(markdown, digitalOptions, new(), cancellationToken);
+
+    internal MarkdownPreprocessingResult Preprocess(string markdown, DigitalSignatureOptions digitalOptions,
+        MermaidDiagramOptions mermaidOptions, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(markdown))
@@ -71,7 +75,7 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
             var replacement = kind == "digital-signatures"
                 ? SignatureBlockRenderer.ProcessDigitalSignatureBlock(content, signatureFieldNames, digitalOptions,
                     digitalSignatureFieldNames, cancellationToken)
-                : RenderBlock(kind, content, signatureFieldNames, cancellationToken);
+                : RenderBlock(kind, content, signatureFieldNames, mermaidOptions, cancellationToken);
             edits.Add(new(fence.Span.Start, Math.Min(source.Length, fence.Span.End + 1) - fence.Span.Start, replacement));
             hasSignatureBlocks |= kind is "signatures" or "digital-signatures";
         }
@@ -124,7 +128,8 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         return new(ToPlatformNewlines(NormalizeNewlines(result.ToString())), hasSignatureBlocks, digitalSignatureFieldNames);
     }
 
-    private string RenderBlock(string kind, string content, HashSet<string> signatureFieldNames, CancellationToken cancellationToken)
+    private string RenderBlock(string kind, string content, HashSet<string> signatureFieldNames,
+        MermaidDiagramOptions mermaidOptions, CancellationToken cancellationToken)
     {
         try
         {
@@ -132,7 +137,7 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
             {
                 "signatures" => SignatureBlockRenderer.ProcessSignatureBlock(content, signatureFieldNames, cancellationToken),
                 "timeline" => TimelineRenderer.GenerateTimelineSvg(content),
-                _ => mermaidRenderer.RenderToSvg(content)
+                _ => mermaidRenderer.RenderToSvg(content, mermaidOptions, cancellationToken)
             };
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

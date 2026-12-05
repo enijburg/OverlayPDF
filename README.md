@@ -27,7 +27,7 @@
   - [Page Breaks](#page-breaks)
   - [Timeline Diagrams](#timeline-diagrams)
   - [Signature Blocks](#signature-blocks)
-  - [Mermaid Flowcharts](#mermaid-flowcharts)
+  - [Mermaid diagrams](#mermaid-diagrams)
   - [Unicode and Special Characters](#unicode-and-special-characters)
   - [Markdown input and rendering limits](#markdown-input-and-rendering-limits)
   - [External resources](#external-resources)
@@ -50,7 +50,7 @@
 
 OverlayPDF applies pre-designed stationery PDFs as page backgrounds, using one template for the first page and another for continuation pages. Existing PDF content and page geometry are preserved rather than flattened or translated. This makes it easy to produce documents with consistent branding such as letterheads, footers, and page borders.
 
-It also generates standalone or branded PDFs from Markdown, with **timeline diagrams**, **signature blocks**, and **Mermaid flowcharts**. Rendering runs locally on Windows or Linux without a browser or external diagram-rendering service. Existing destinations are replaced only after successful rendering and validation.
+It also generates standalone or branded PDFs from Markdown, with **timeline diagrams**, **signature blocks**, and **Mermaid diagrams**. Rendering runs locally on Windows or Linux without a browser or external diagram-rendering service. Existing destinations are replaced only after successful rendering and validation.
 
 <img width="1024" alt="image" src="https://github.com/user-attachments/assets/02dd36dc-20e8-4608-8fb6-a485e1311682" />
 
@@ -64,7 +64,7 @@ It also generates standalone or branded PDFs from Markdown, with **timeline diag
 | **Timeline Diagrams** | Gantt-style timelines with sections, tasks, milestones, and durations |
 | **Document composition** | Combine ordered Markdown and PDF inputs with global stationery, page numbers, bookmarks and optional linked TOC |
 | **Signature Blocks** | Independently fillable AcroForm text fields and explicitly requested unsigned native signature fields generated from Markdown tables, with deterministic unique names |
-| **Mermaid Flowcharts** | Native SVG rendering of flowcharts — no external tools required |
+| **Mermaid diagrams** | Native SVG flowcharts and supported sequence, state, class, ER and Gantt subsets — no external tools required |
 | **Page Numbering** | Configurable alignment (Left / Center / Right) on continuation pages |
 | **Multiple Templates** | Define named template configurations in `appsettings.json` |
 | **Atomic Publication** | Stage and validate output before replacing the destination; preserve existing output on rendering failure |
@@ -462,9 +462,11 @@ Customize the unsigned widgets inside the selected template's `MarkdownLayout` s
 
 Defaults are shown except `BackgroundColor`, which is transparent when omitted. Width is relative to the available table cell; final widget geometry follows the actual PDF layout. Border width zero hides the border. Native field names use the existing naming convention with dots replaced by underscores and the same per-document uniqueness registry. Signing takes place in an external signing application after PDF generation and stationery application. OverlayPDF creates unsigned fields only and does not provide certificate handling, signing or signature verification. See [digital signature fields](docs/DIGITAL_SIGNATURES.md).
 
-### Mermaid Flowcharts
+### Mermaid diagrams
 
-Create flowchart diagrams using fenced code blocks with the `mermaid` language identifier. Supported flowcharts are rendered natively to SVG — **no external tools required**. Unsupported Mermaid diagram types fall back to escaped preformatted text.
+Create diagrams using fenced code blocks with the `mermaid` language identifier. Flowcharts and supported subsets of sequence, state, class, entity-relationship and Gantt diagrams are rendered natively to SVG — **no external tools required**. This is a bounded native subset, not the complete JavaScript Mermaid engine. Unsupported diagram types or extended syntax fall back to escaped preformatted source, with a warning. Legacy flowchart behavior is unchanged.
+
+#### Flowcharts
 
 ````markdown
 ```mermaid
@@ -498,6 +500,86 @@ flowchart LR
 | Edge label | <code>-->\|label\|</code> | <code>A -->\|yes\|B</code> |
 | Styling | `style NodeId fill:#hex,color:#hex` | `style A fill:#4A90D9,color:#fff` |
 | Subgraph | `subgraph Title ... end` | Group related nodes |
+
+#### Extended native diagram types
+
+| Header | Supported syntax |
+| --- | --- |
+| `sequenceDiagram` | `participant` / `actor` with optional `as` aliases, implicit participants, `autonumber`, solid/dashed messages (`->`, `-->`, `->>`, `-->>`), self-messages and left/right/over notes. |
+| `stateDiagram` / `stateDiagram-v2` | Flat states, `state "Label" as ID`, `state ID`, `ID: Description`, start/end `[*]`, labelled transitions and self-transitions. |
+| `classDiagram` | Class declarations, multiline member blocks, `Class: member`, labelled association/dependency/inheritance/realization/composition/aggregation relationships, optional quoted multiplicities. |
+| `erDiagram` | Entity declarations and multiline attributes (`type name`, optional PK/FK/UK and quoted comments), identifying/non-identifying relationships and cardinalities. Cardinalities use numeric multiplicity labels rather than crow's-foot glyphs. |
+| `gantt` | ISO dates, integer day/week durations, explicit end dates, optional task IDs, dependencies on an earlier named task, sections, title, zero-duration milestones and status labels (done, active, crit, milestone). |
+
+State, class and ER diagrams support `direction TD`, `TB`, `BT`, `LR` and `RL`. Their simple deterministic layout arranges nodes along an axis and routes relationships through separate orthogonal lanes. It is not a full graph-layout engine; layout is intended for compact diagrams, and crossings can occur. Class members containing parentheses are grouped into a method compartment. Sequence participants must be declared before messages or notes; use implicit participants when declarations are unnecessary. Gantt dates use `YYYY-MM-DD`, with optional axis formats `%Y-%m-%d`, `%b %d` or `%m/%d`. Dependencies must refer to an earlier task. Durations use whole days (`3d`) or weeks (`2w`); milestones require a zero-day duration (`0d`).
+
+~~~~markdown
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant S as Service
+    U->>S: Request
+    S-->>U: Response
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Approved : approve
+    Approved --> [*]
+```
+
+```mermaid
+classDiagram
+    class Customer {
+        +string Name
+        +placeOrder()
+    }
+    Customer "1" --> "*" Order : places
+```
+
+```mermaid
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    CUSTOMER {
+        int id PK
+        string name
+    }
+```
+
+```mermaid
+gantt
+    title Delivery
+    dateFormat YYYY-MM-DD
+    section Planning
+    Prepare :done, prepare, 2025-01-01, 2d
+    section Execution
+    Build :active, build, after prepare, 5d
+    Release :milestone, release, after build, 0d
+```
+~~~~
+
+#### Configuration and limits
+
+Configure the extended diagrams inside the selected template's `MarkdownLayout`:
+
+```json
+{
+  "Mermaid": {
+    "MaximumWidthPixels": 960,
+    "MaximumHeightPixels": 1100,
+    "FontSizePixels": 13,
+    "NodeFillColor": "#eef3f8",
+    "StrokeColor": "#425466",
+    "TextColor": "#223344",
+    "AccentColor": "#3478ba"
+  }
+}
+```
+
+All settings are optional. `BackgroundColor` may be a three- or six-digit hexadecimal colour; omit it for transparency. Maximum dimensions must be 100–4000 CSS pixels and font size 8–24 pixels. Aspect ratio is retained while shrinking to the configured limits; if labels would become smaller than six CSS pixels, split the diagram or increase the bounds. Final physical scale also depends on the PDF page layout. Legacy flowchart style and geometry are intentionally unchanged.
+
+Extended diagrams accept ASCII identifiers consisting of letters, digits and underscores (beginning with a letter or underscore), plain labels, and full-line `%%` comments. They are limited to 65,536 characters, 256 source lines, 512 characters per line and 160 characters per label. Sequence diagrams allow up to 12 participants and 64 messages/notes; relationship diagrams allow 18 nodes, 36 relationships and 24 members per node; Gantt diagrams allow 40 tasks. Supported input is rendered entirely or returned as escaped source, rather than silently dropping unsupported statements. Diagnostics identify the diagram kind and, for statement errors, the original line number without logging the document text. Initialization directives, JavaScript interactions, embedded HTML, nested state machines, sequence activation/control fragments, namespaces, advanced Mermaid themes, additional diagram types and other syntax outside the documented subset are not interpreted. The separate `timeline` directive is unchanged.
 
 ### Unicode and Special Characters
 
@@ -660,14 +742,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #23](https://github.com/enijburg/OverlayPDF/pull/23), commit [9bb4c78](https://github.com/enijburg/OverlayPDF/commit/9bb4c7823d01fb49dcf35ccd289b252f7807c7e7), merged into main on 2026-12-05 as `91e7f7b`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #24](https://github.com/enijburg/OverlayPDF/pull/24), commit [b7dc199](https://github.com/enijburg/OverlayPDF/commit/b7dc1995c70fb5ae4ba64b8e879965157b285982), merged into main on 2026-12-05 as `6797825`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 526/526 | 526/526 | All |
+| Tests passed | 550/550 | 550/550 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.02% | 96.02% | 95% |
-| Branch coverage | 91.61% | 91.55% | 90% |
+| Line coverage | 96.10% | 96.10% | 95% |
+| Branch coverage | 91.64% | 91.59% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -754,7 +836,11 @@ Completed milestones and planned engineering work:
 | Document structure | Complete ([PR #21](https://github.com/enijburg/OverlayPDF/pull/21)); 446 tests passed on Windows and WSL, with successful visual regression |
 | Native digital signature fields | Complete ([PR #22](https://github.com/enijburg/OverlayPDF/pull/22)); 494 tests passed on Windows and WSL, including signing round trip and visual regression |
 | Ordered document composition | Complete ([PR #23](https://github.com/enijburg/OverlayPDF/pull/23)); 526 tests passed on Windows and WSL, with successful visual regression |
-| PDF metadata and XMP | Implemented on feature branch; validation pending |
+| PDF metadata and XMP | Complete ([PR #24](https://github.com/enijburg/OverlayPDF/pull/24)); 550 tests passed on Windows and WSL, with successful visual regression |
+| Extended native Mermaid support | Implemented on feature branch; validation pending |
+| Template authoring and validation | Planned |
+| Reusable rendering library distribution | Planned |
+| Versioned application release packaging | Planned |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

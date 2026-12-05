@@ -23,20 +23,23 @@ public sealed class MarkdownProcessorCancellationTests
     }
 
     [TestMethod]
-    public void ProcessMarkdown_CancelDuringDiagramRendering_DoesNotReturnFallbackOrContinue()
+    [DataRow("pie\n\"First\": 1")]
+    [DataRow("sequenceDiagram\nA->>+B: first")]
+    public void ProcessMarkdown_CancelDuringDiagramRendering_DoesNotReturnFallbackOrContinue(string firstDiagram)
     {
         using var cancellation = new CancellationTokenSource();
         var logger = new RecordingLogger<MermaidRenderer>(true, _ => cancellation.Cancel());
         var processor = new MarkdownProcessor(new MermaidRenderer(logger));
-        const string markdown = """
+        // The first diagram must issue a warning to trigger deterministic cancellation.
+        // Valid sequence diagrams no longer warn; the second diagram must never be reached.
+        var markdown = $"""
             ```mermaid
-            sequenceDiagram
-            A->>B: first
+            {firstDiagram}
             ```
 
             ```mermaid
-            sequenceDiagram
-            B->>A: second
+            pie
+            "Second": 1
             ```
             """;
 
