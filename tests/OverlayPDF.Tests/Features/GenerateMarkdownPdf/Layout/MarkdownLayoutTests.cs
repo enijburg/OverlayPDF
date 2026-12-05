@@ -1,6 +1,8 @@
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
+using iText.Kernel.Pdf.Canvas.Parser.Data;
+using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -77,6 +79,7 @@ public sealed class MarkdownLayoutTests
     }
 
     [TestMethod]
+    [DataRow("")]
     [DataRow("{total}")]
     [DataRow("{page} {unknown}")]
     [DataRow("{page} \u00e9")]
@@ -93,6 +96,7 @@ public sealed class MarkdownLayoutTests
         Assert.ThrowsExactly<InvalidOperationException>((options with { PageNumberStart = 0 }).Validate);
         Assert.ThrowsExactly<InvalidOperationException>((options with { PageNumberFontSizePoints = 0 }).Validate);
         Assert.ThrowsExactly<InvalidOperationException>((options with { PageNumberBottomOffsetPoints = -1 }).Validate);
+        Assert.ThrowsExactly<InvalidOperationException>((options with { PageNumberFormat = new string('a', 129) + "{page}" }).Validate);
     }
 
     [TestMethod]
@@ -196,6 +200,22 @@ public sealed class MarkdownLayoutTests
             Assert.Contains("1 Heading", PdfTextExtractor.GetTextFromPage(pdf.GetPage(1)));
             Assert.Contains("Page 10 of 2", PdfTextExtractor.GetTextFromPage(pdf.GetPage(1)));
             Assert.Contains("Page 11 of 2", PdfTextExtractor.GetTextFromPage(pdf.GetPage(2)));
+
+            var heading = pdf.GetOutlines(false).GetAllChildren().Single();
+            Assert.AreEqual("1 Heading", heading.GetTitle());
+            Assert.Contains("heading", pdf.GetCatalog().GetNameTree(PdfName.Dests).GetNames().Keys.Select(key => key.GetValue()));
+
+            TextStyleListener listener = new();
+            new PdfCanvasProcessor(listener).ProcessPageContent(pdf.GetPage(1));
+            var body = listener.Entries.Single(entry => entry.Text == "Body text.");
+            Assert.AreEqual(12f, body.Size, 0.1f);
+            Assert.HasCount(3, body.Color);
+            Assert.AreEqual(52f / 255, body.Color[0], 0.01f);
+            Assert.AreEqual(86f / 255, body.Color[1], 0.01f);
+            Assert.AreEqual(120f / 255, body.Color[2], 0.01f);
+            var footer = listener.Entries.Single(entry => entry.Text == "Page 10 of 2");
+            Assert.AreEqual(10f, footer.Size, 0.1f);
+            Assert.AreEqual(24f, footer.Y, 0.1f);
         }
         finally
         {
@@ -230,6 +250,41 @@ public sealed class MarkdownLayoutTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [TestMethod]
+    public void Render_StylesheetCannotBeOverwrittenByOutput()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-css-");
+        try
+        {
+            var source = Path.Combine(directory.FullName, "source.md");
+            var output = Path.Combine(directory.FullName, "layout.css");
+            File.WriteAllText(source, "# Heading");
+            File.WriteAllText(output, "p { color: #fff; }");
+            var options = CreateOptions() with { MarkdownLayout = new() { StylesheetPath = output } };
+            var generator = CreateGenerator(options);
+
+            Assert.ThrowsExactly<ArgumentException>(() => generator.GeneratePdfFromMarkdown(source, output, PageSize.A4));
+            Assert.AreEqual("p { color: #fff; }", File.ReadAllText(output));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private sealed class TextStyleListener : IEventListener
+    {
+        internal List<(string Text, float Size, float Y, float[] Color)> Entries { get; } = [];
+
+        public void EventOccurred(IEventData data, EventType type)
+        {
+            if (data is TextRenderInfo text)
+                Entries.Add((text.GetText(), text.GetFontSize(), text.GetBaseline().GetStartPoint().Get(1), text.GetFillColor().GetColorValue()));
+        }
+
+        public ICollection<EventType> GetSupportedEvents() => [EventType.RENDER_TEXT];
     }
 
     private static PdfOverlayOptions CreateOptions() => new()

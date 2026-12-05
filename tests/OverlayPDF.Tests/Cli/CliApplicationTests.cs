@@ -94,6 +94,57 @@ public sealed class CliApplicationTests
     }
 
     [TestMethod]
+    public void Run_StandaloneLayout_BindsNestedOptionsAndUsesConfiguredPageSize()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-cli-layout-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "document.md");
+            File.WriteAllText(input, "# Document");
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PdfOverlayOptions:no_template:MarkdownLayout:PageFormat"] = "Custom",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:CustomWidthPoints"] = "420",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:CustomHeightPoints"] = "600",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Landscape"] = "true",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Heading1:FontSizePoints"] = "25",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Heading1:Color"] = "#123456",
+                ["PdfOverlayOptions:no_template:NumberFirstPage"] = "true"
+            }).Build();
+
+            var request = CliRequest.Resolve(CliArguments.Parse(["--no-template", input]), configuration);
+            Assert.AreEqual(25f, request.Options.MarkdownLayout.Heading1.FontSizePoints);
+            Assert.AreEqual("#123456", request.Options.MarkdownLayout.Heading1.Color);
+            Assert.AreEqual(12f, request.Options.MarkdownLayout.Heading1.MarginBottomPixels);
+            Assert.AreEqual(CliExitCode.Success, CliApplication.Run(["--no-template", input], configuration));
+            using var document = new PdfDocument(new PdfReader(request.Output.Path.Value));
+            var size = document.GetPage(1).GetPageSize();
+            Assert.AreEqual(600f, size.GetWidth());
+            Assert.AreEqual(420f, size.GetHeight());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Resolve_CustomLayoutWithNoContentArea_RejectsConfiguration()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PdfOverlayOptions:no_template:MarkdownLayout:PageFormat"] = "Custom",
+            ["PdfOverlayOptions:no_template:MarkdownLayout:CustomWidthPoints"] = "100",
+            ["PdfOverlayOptions:no_template:MarkdownLayout:CustomHeightPoints"] = "400",
+            ["PdfOverlayOptions:no_template:LeftMarginPoints"] = "60",
+            ["PdfOverlayOptions:no_template:RightMarginPoints"] = "60"
+        }).Build();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            CliRequest.Resolve(CliArguments.Parse(["--no-template", "document.md"]), configuration));
+    }
+
+    [TestMethod]
     public void Run_OutputIsDirectory_ReturnsOutputError()
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-cli-");
