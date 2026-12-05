@@ -115,6 +115,8 @@ public sealed class PdfDocumentComposer(IOptions<PdfOverlayOptions> options, Mar
                 CompositionNavigation.VerifyCopiedLinks(content, target, offset, cancellationToken);
                 CompositionNavigation.CopyNamedDestinations(content, target, partNumber, offset, cancellationToken);
                 var title = Path.GetFileNameWithoutExtension(input.Path.Value);
+                if (string.IsNullOrWhiteSpace(title))
+                    title = Path.GetFileName(input.Path.Value);
                 parts.Add(CompositionNavigation.ReadPartOutline(content, target, title, offset, cancellationToken));
             }
 

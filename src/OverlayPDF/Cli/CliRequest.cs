@@ -47,6 +47,10 @@ internal sealed record CliRequest(
         else
             options.Validate();
 
+        if (arguments.CompositionInputs is not null && options.MarkdownLayout.Structure.GenerateTableOfContents &&
+            options.MarkdownLayout.Structure.TocPlacement != TableOfContentsPlacement.Beginning)
+            throw new InvalidOperationException("Composition supports a single table of contents at the beginning.");
+
         ResolveExplicitConfigurationPaths(arguments, options);
 
         StationeryTemplates? stationery = null;

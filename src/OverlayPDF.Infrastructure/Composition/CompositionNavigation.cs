@@ -30,6 +30,7 @@ internal static class CompositionNavigation
                 {
                     action.Put(PdfName.D, explicitDestination);
                     action.SetModified();
+                    dictionary.SetModified();
                 }
                 else
                 {
@@ -149,7 +150,7 @@ internal static class CompositionNavigation
     {
         cancellationToken.ThrowIfCancellationRequested();
         var children = source.GetOutlines(false)?.GetAllChildren();
-        var outlines = children is null
+        IReadOnlyList<CompositionOutline> outlines = children is null
             ? []
             : ReadOutlines(source, target, children, offset, cancellationToken);
         return new(title, offset + 1, PdfExplicitDestination.CreateFit(target.GetPage(offset + 1)), null, outlines);
