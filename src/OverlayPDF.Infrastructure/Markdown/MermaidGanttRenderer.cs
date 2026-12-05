@@ -94,15 +94,8 @@ internal static partial class MermaidGanttRenderer
             var start = ReadStart(fields[index], taskEnds, line);
             var end = ReadEnd(fields[index + 1], start, line);
             var milestone = states.Contains("milestone");
-            if (end < start || (!milestone && end == start))
-                throw line.Error("Task end must follow task start, except for zero-duration milestones.");
-
-            // Mermaid places a milestone at the midpoint of its duration.
-            if (milestone)
-            {
-                start += (end - start) / 2;
-                end = start;
-            }
+            if (milestone ? end != start : end <= start)
+                throw line.Error("Tasks require a positive duration; native milestones require a zero-day duration.");
 
             if (id is not null)
                 taskEnds.Add(id, end);
@@ -153,10 +146,10 @@ internal static partial class MermaidGanttRenderer
         const int chartWidth = 580;
         var font = options.FontSizePixels;
         var lineHeight = font + 5;
-        var titleLines = title is null ? [] : MermaidSvg.Wrap(title, 60);
+        string[] titleLines = title is null ? [] : MermaidSvg.Wrap(title, 60);
         var left = Math.Max(190, tasks.Max(task => Math.Max(MermaidSvg.TextWidth(task.Label, font),
             MermaidSvg.TextWidth(task.Section is null ? [] : MermaidSvg.Wrap(task.Section, 28), font))) + 32);
-        var width = left + chartWidth + margin + 44;
+        var width = Math.Max(left + chartWidth + margin + 5 * font, MermaidSvg.TextWidth(titleLines, font) + 2 * margin);
         var axisY = margin + titleLines.Length * lineHeight + 24;
         double height = axisY + 40;
         string? previous = null;

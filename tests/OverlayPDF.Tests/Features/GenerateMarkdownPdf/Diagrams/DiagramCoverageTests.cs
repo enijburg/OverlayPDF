@@ -61,9 +61,9 @@ public sealed class DiagramCoverageTests
     public void RenderMermaid_UnsupportedDiagram_ReturnsEscapedFallback()
     {
         var renderer = new MermaidRenderer(NullLogger<MermaidRenderer>.Instance);
-        const string definition = "sequenceDiagram\nA->>B: <unsafe> & text";
+        const string definition = "pie\n<unsafe> & text";
 
-        Assert.AreEqual("<pre>sequenceDiagram\nA-&gt;&gt;B: &lt;unsafe&gt; &amp; text</pre>", renderer.RenderToSvg(definition));
+        Assert.AreEqual("<pre>pie\n&lt;unsafe&gt; &amp; text</pre>", renderer.RenderToSvg(definition));
     }
 
     [TestMethod]
@@ -111,7 +111,7 @@ public sealed class DiagramCoverageTests
     public void ProcessMarkdown_UnsupportedMermaidFence_UsesEscapedFallback()
     {
         var processor = new MarkdownProcessor(new MermaidRenderer(NullLogger<MermaidRenderer>.Instance));
-        var result = processor.ProcessMarkdown("```mermaid\nsequenceDiagram\nA->>B: <unsafe>\n```");
+        var result = processor.ProcessMarkdown("```mermaid\npie\n<unsafe>\n```");
 
         Assert.Contains("<pre>", result);
         Assert.Contains("&lt;unsafe&gt;", result);

@@ -25,6 +25,8 @@ internal sealed class MermaidSvg
     {
         _options = options;
         var scale = Math.Min(1, Math.Min(options.MaximumWidthPixels / width, options.MaximumHeightPixels / height));
+        if (options.FontSizePixels * scale < 6)
+            throw new InvalidDataException("The diagram does not fit the configured dimensions at the minimum six-pixel label size. Split it or increase its dimensions.");
         Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width * scale:0.##}\" height=\"{height * scale:0.##}\" viewBox=\"0 0 {width:0.##} {height:0.##}\">");
         if (options.BackgroundColor is { } background)
             Rect(0, 0, width, height, background, "none");

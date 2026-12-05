@@ -65,6 +65,7 @@ internal static partial class MermaidRelationshipRenderer
                 return existing;
             if (Nodes.Count >= MaximumNodes)
                 throw line.Error("A relationship diagram may contain at most 18 nodes.");
+            _ = MermaidSource.Label(id, line);
             Node node = new(id, kind);
             Nodes.Add(id, node);
             return node;
@@ -290,10 +291,15 @@ internal static partial class MermaidRelationshipRenderer
         var font = options.FontSizePixels;
         var lineHeight = font + 5;
         List<Box> measured = [];
-        foreach (var node in graph.Nodes.Values)
+        foreach (var node in graph.Nodes.Values.OrderBy(node => node.Kind switch
+        {
+            NodeKind.Start => 0,
+            NodeKind.End => 2,
+            _ => 1
+        }))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var title = node.Kind == NodeKind.Box ? MermaidSvg.Wrap(node.Label, 24) : [];
+            string[] title = node.Kind == NodeKind.Box ? MermaidSvg.Wrap(node.Label, 24) : [];
             string[] fields = [.. node.Members.Where(member => kind != MermaidKind.Class || !member.Contains('('))
                 .SelectMany(member => MermaidSvg.Wrap(member, 30))];
             string[] methods = [.. node.Members.Where(member => kind == MermaidKind.Class && member.Contains('('))
@@ -330,9 +336,9 @@ internal static partial class MermaidRelationshipRenderer
         }
 
         Dictionary<string, Box> boxes = measured.ToDictionary(box => box.Node.Id, StringComparer.Ordinal);
-        var laneStart = Margin + transverse + 36 +
-            graph.Edges.Select(edge => Math.Max(edge.FromMultiplicity?.Length ?? 0, edge.ToMultiplicity?.Length ?? 0))
-                .DefaultIfEmpty().Max() * font * 0.9;
+        var multiplicityWidth = graph.Edges.Select(edge => Math.Max(edge.FromMultiplicity?.Length ?? 0, edge.ToMultiplicity?.Length ?? 0))
+            .DefaultIfEmpty().Max() * font * 0.9;
+        var laneStart = Margin + transverse + 36 + multiplicityWidth;
         var lane = laneStart;
         List<(Relationship Edge, double Lane)> routes = [];
         foreach (var edge in graph.Edges)
@@ -344,7 +350,10 @@ internal static partial class MermaidRelationshipRenderer
                 : Math.Max(28, MermaidSvg.TextWidth(edge.Label, font) + 18);
         }
 
-        var along = longitudinal - NodeGap + Margin;
+        var labelExtent = graph.Edges.Select(edge => horizontal
+            ? MermaidSvg.TextWidth(edge.Label, font) + 8
+            : edge.Label.Length * lineHeight + 4).DefaultIfEmpty().Max();
+        var along = Math.Max(longitudinal - NodeGap + Margin + (horizontal ? multiplicityWidth : 0), labelExtent + 2 * Margin);
         var across = graph.Edges.Count == 0 ? transverse + Margin * 2 : lane + Margin;
         MermaidSvg svg = new(horizontal ? along : across, horizontal ? across : along, options);
         foreach (var (edge, rail) in routes)
@@ -368,8 +377,8 @@ internal static partial class MermaidRelationshipRenderer
                 var labelHeight = edge.Label.Length * lineHeight + 4;
                 var lx = horizontal ? (from.X + to.X - labelWidth) / 2 : rail + 4;
                 var ly = horizontal ? rail + 3 : (from.Y + to.Y - labelHeight) / 2;
-                lx = Math.Max(2, lx);
-                ly = Math.Max(2, ly);
+                lx = horizontal ? Math.Clamp(lx, 2, along - labelWidth - 2) : lx;
+                ly = horizontal ? ly : Math.Clamp(ly, 2, along - labelHeight - 2);
                 svg.Rect(lx, ly, labelWidth, labelHeight, svg.LabelBackground, "none", 2);
                 svg.TextBlock(lx + 4, ly + font + 2, edge.Label);
             }
@@ -408,7 +417,8 @@ internal static partial class MermaidRelationshipRenderer
         var baseline = box.Y + svg.Font + 10;
         svg.TextBlock(box.X + box.Width / 2, baseline, box.Title, "middle", bold: true);
         baseline += box.Title.Length * svg.LineHeight;
-        foreach (var compartment in new[] { box.Fields, box.Methods })
+        string[][] compartments = [box.Fields, box.Methods];
+        foreach (var compartment in compartments)
         {
             if (compartment.Length == 0)
                 continue;
