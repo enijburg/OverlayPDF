@@ -12,6 +12,7 @@ using Markdig.Syntax.Inlines;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Application.GenerateMarkdownPdf;
+using OverlayPDF.Diagnostics;
 using OverlayPDF.Domain;
 using OverlayPDF.Utilities;
 using Path = System.IO.Path;
@@ -46,6 +47,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     private void ComposeTemplatedMarkdown(string markdownPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath,
         CancellationToken cancellationToken)
     {
+        using var compose = PerformanceDiagnostics.StartPhase("pdf.compose");
         using var firstTemplate = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplate = new PdfDocument(new PdfReader(continuationTemplatePath));
         cancellationToken.ThrowIfCancellationRequested();
@@ -61,6 +63,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             var headings = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
+            using var stationery = PerformanceDiagnostics.StartPhase("pdf.stationery");
             // Stamp the generated document directly: do not copy pages or reconstruct named destinations.
             // Existing form fields, annotations and destinations stay in their original document.
             using var reader = new PdfReader(tempContentPdf);
@@ -117,12 +120,17 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
     private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument, CancellationToken cancellationToken)
     {
+        using var render = PerformanceDiagnostics.StartPhase("markdown.render");
         cancellationToken.ThrowIfCancellationRequested();
         var margins = _overlayOptions.ValidateForPage(pageSize.GetWidth(), pageSize.GetHeight());
 
         // Read and validate source bytes before handing them to the Markdown parser.
+        using var read = PerformanceDiagnostics.StartPhase("markdown.read");
         var markdown = MarkdownSourceReader.Read(markdownPath, cancellationToken);
+        read?.Stop();
+        using var preprocess = PerformanceDiagnostics.StartPhase("markdown.preprocess");
         var preprocessed = markdownProcessor.Preprocess(markdown, cancellationToken);
+        preprocess?.Stop();
         var hasSignatureBlocks = preprocessed.HasSignatureBlocks;
         markdown = preprocessed.Text;
 
@@ -133,6 +141,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         // UseAutoIdentifiers internally with Default mode, which would strip the leading number
         // ("# 1. Overview" → id="overview").  Registering GitHub mode first wins because
         // Markdig skips duplicate extension registrations.
+        using var toHtml = PerformanceDiagnostics.StartPhase("markdown.to-html");
         var pipeline = new MarkdownPipelineBuilder()
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
             .UseAdvancedExtensions()
@@ -141,7 +150,9 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var document = Markdig.Markdown.Parse(markdown, pipeline);
         var headings = ExtractHeadings(document, cancellationToken);
         var html = document.ToHtml(pipeline);
+        toHtml?.Stop();
         cancellationToken.ThrowIfCancellationRequested();
+        using var prepare = PerformanceDiagnostics.StartPhase("pdf.prepare");
 
         // Apply CSS styling
         var fontFamily = _overlayOptions.DefaultFontFamily;
@@ -349,7 +360,9 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         }
 
         converterProperties.SetFontProvider(fontProvider);
+        prepare?.Stop();
 
+        using var convert = PerformanceDiagnostics.StartPhase("pdf.html-convert");
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
@@ -363,6 +376,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         }
 
         resourceRetriever.ThrowIfDenied();
+        convert?.Stop();
         // pdf is now closed by HtmlConverter — named destinations exist in the file.
 
         // Post-process: reopen the generated PDF to add bookmarks and/or page numbers.
@@ -380,6 +394,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     private void PostProcessPdf(string pdfPath,
         IReadOnlyList<(int Level, string Text, string Id)> headings, CancellationToken cancellationToken)
     {
+        using var finalize = PerformanceDiagnostics.StartPhase("pdf.finalize");
         AtomicPdfOutput.Write(pdfPath, staging =>
         {
             using var reader = new PdfReader(pdfPath);

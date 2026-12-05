@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Application.GenerateMarkdownPdf;
 using OverlayPDF.Application.StampExistingPdf;
+using OverlayPDF.Diagnostics;
 using OverlayPDF.Markdown;
 using OverlayPDF.Utilities;
 
@@ -16,6 +17,7 @@ internal static class CliApplication
     internal static CliExitCode Run(string[] args, IConfiguration? configurationOverrides = null,
         CancellationToken cancellationToken = default)
     {
+        using var run = PerformanceDiagnostics.StartPhase("cli.run");
         if (cancellationToken.IsCancellationRequested)
             return CliExitCode.Cancelled;
 
@@ -45,6 +47,7 @@ internal static class CliApplication
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var configuration = PerformanceDiagnostics.StartPhase("cli.configure");
             // Do not feed positional file names into the generic host configuration parser.
             // Locate appsettings.json beside the executable, including when launched via drag and drop.
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -71,6 +74,8 @@ internal static class CliApplication
             builder.Services.AddTransient<PdfOverlayService>();
 
             using var host = builder.Build();
+            configuration?.Stop();
+            using var execute = PerformanceDiagnostics.StartPhase("cli.execute");
             // The host is only a composition root. Never start a background worker for a one-shot command.
             return host.Services.GetRequiredService<PdfOverlayService>().Execute(request, cancellationToken);
         }

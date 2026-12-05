@@ -1,5 +1,6 @@
 using iText.Kernel.Pdf;
 using OverlayPDF.Application;
+using OverlayPDF.Diagnostics;
 
 namespace OverlayPDF.Utilities;
 
@@ -18,6 +19,7 @@ internal static class AtomicPdfOutput
 
     internal static void Write(string destination, Action<string> render, CancellationToken cancellationToken = default)
     {
+        using var atomic = PerformanceDiagnostics.StartPhase("output.atomic");
         cancellationToken.ThrowIfCancellationRequested();
         var target = Path.GetFullPath(destination);
         var directory = Path.GetDirectoryName(target) ?? Directory.GetCurrentDirectory();
@@ -40,9 +42,12 @@ internal static class AtomicPdfOutput
                 cancellationToken.ThrowIfCancellationRequested();
                 render(staging);
                 cancellationToken.ThrowIfCancellationRequested();
+                using var validation = PerformanceDiagnostics.StartPhase("output.validate");
                 using var document = new PdfDocument(new PdfReader(staging));
-                if (document.GetNumberOfPages() < 1)
+                var pages = document.GetNumberOfPages();
+                if (pages < 1)
                     throw new InvalidDataException("Generated PDF has no pages.");
+                validation?.SetTag("pdf.pages", pages);
             }
             catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
                                        ex is not (OperationCanceledException or OutOfMemoryException))
@@ -53,6 +58,7 @@ internal static class AtomicPdfOutput
 
             try
             {
+                using var publication = PerformanceDiagnostics.StartPhase("output.publish");
                 // This is the last cancellation checkpoint. Once the rename succeeds, publication is complete.
                 cancellationToken.ThrowIfCancellationRequested();
                 // Both paths are in the same directory: never truncate the destination in place.
