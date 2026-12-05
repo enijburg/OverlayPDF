@@ -21,6 +21,7 @@
   - [Document metadata](#document-metadata)
   - [Cooperative cancellation](#cooperative-cancellation)
 - [Configuration](#configuration)
+  - [Template authoring and validation](#template-authoring-and-validation)
 - [Markdown Support](#markdown-support)
   - [Standard Markdown](#standard-markdown)
   - [Placeholders](#placeholders)
@@ -143,6 +144,7 @@ dotnet OverlayPDF.dll --list-templates --config "configs/brand.json"
 | `--xmp`, `--no-xmp` | Override the optional creation of XMP metadata; neither removes an existing packet. |
 | `--property NAME=VALUE` | Add or override a custom document property; repeatable. |
 | `--list-templates` | Print configured stationery names and default selection without opening documents or templates. May only be combined with `--config`. |
+| `--validate-templates` | Read-only template preflight. Validate all templates or select one using `--template NAME` or `--no-template`; accepts `--config`. |
 | `-h`, `--help` | Show usage |
 
 Value options accept separate arguments or `--option=value` (including short forms). Use `--` before an input filename beginning with a hyphen. Overwrite options are mutually exclusive. Output paths must differ from the input, selected stationery, explicit configuration file and any stylesheet used during Markdown rendering; do not address inputs and destinations through filesystem aliases. Output publication remains staged and cancellation-aware.
@@ -254,6 +256,25 @@ Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellat
 ---
 
 ## Configuration
+
+### Template authoring and validation
+
+The published application includes `overlaypdf.schema.json` beside `appsettings.json`. The default configuration references it through `$schema`, enabling completion and diagnostics in JSON-schema-aware editors. The schema documents canonical property names, supported enum values, nested settings and basic constraints. Runtime validation also checks cross-field rules and local assets.
+
+```powershell
+dotnet OverlayPDF.dll --validate-templates --config brand.json
+dotnet OverlayPDF.dll --validate-templates --config brand.json --template corporate
+dotnet OverlayPDF.dll --validate-templates --config brand.json --no-template
+```
+
+Without a selection, preflight checks the default template reference, all configured stationery templates and the standalone configuration (including implicit standalone defaults when absent). With a selection, it checks only that configuration. It rejects unknown template settings and malformed configuration shapes, applies the same binding, validation and explicit-configuration path resolution as rendering, and reports a result per template with usable page geometry in points. Stationery-backed Markdown requires two readable single-page, unrotated PDFs with matching dimensions and usable content margins. Explicit stylesheets must be readable, supported text files and must not contain closing HTML style tags. Explicit font directories must be readable; missing optional conventional `fonts` folders are permitted. Encrypted stationery is rejected by preflight.
+
+The command returns exit code 0 on success, 3 on configuration/asset failures, 2 on invalid arguments, or 130 on cancellation. It does not open a source document, create an output PDF, or modify assets. In all-template mode it reports each failed template rather than stopping at the first one. Existing rendering retains its permissive binding behavior; preflight is opt-in. The schema is an editor aid, not a runtime JSON Schema engine.
+
+A successful preflight establishes configuration and asset readiness, not visual correctness, PDF conformance, font glyph coverage, complete CSS validity or compatibility with every existing PDF. Stamp-only stationery with differing dimensions or rotations may be usable under the stamping rules but does not pass the Markdown preflight. Render a representative document and inspect it before production use.
+
+See the [reusable standalone and branded examples](examples/templates/README.md) for a complete configuration, stylesheet, report and commands for generating sample stationery. Generated PDFs are not committed to the repository.
+
 
 Edit `appsettings.json` beside the executable to define named template configurations. Set top-level `DefaultTemplate` to select the default. If omitted, the first configured stationery template is selected, excluding the reserved `no_template` section.
 
@@ -742,14 +763,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #24](https://github.com/enijburg/OverlayPDF/pull/24), commit [b7dc199](https://github.com/enijburg/OverlayPDF/commit/b7dc1995c70fb5ae4ba64b8e879965157b285982), merged into main on 2026-12-05 as `6797825`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #25](https://github.com/enijburg/OverlayPDF/pull/25), commit [cf85fa0](https://github.com/enijburg/OverlayPDF/commit/cf85fa0b492913326a8cbf8fcae91539167bd3d9), merged into main on 2026-12-05 as `e054562`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 550/550 | 550/550 | All |
+| Tests passed | 654/654 | 654/654 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.10% | 96.10% | 95% |
-| Branch coverage | 91.64% | 91.59% | 90% |
+| Line coverage | 96.82% | 96.82% | 95% |
+| Branch coverage | 92.82% | 92.78% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -837,8 +858,8 @@ Completed milestones and planned engineering work:
 | Native digital signature fields | Complete ([PR #22](https://github.com/enijburg/OverlayPDF/pull/22)); 494 tests passed on Windows and WSL, including signing round trip and visual regression |
 | Ordered document composition | Complete ([PR #23](https://github.com/enijburg/OverlayPDF/pull/23)); 526 tests passed on Windows and WSL, with successful visual regression |
 | PDF metadata and XMP | Complete ([PR #24](https://github.com/enijburg/OverlayPDF/pull/24)); 550 tests passed on Windows and WSL, with successful visual regression |
-| Extended native Mermaid support | Implemented on feature branch; validation pending |
-| Template authoring and validation | Planned |
+| Extended native Mermaid support | Complete ([PR #25](https://github.com/enijburg/OverlayPDF/pull/25)); 654 tests passed on Windows and WSL, with successful visual regression |
+| Template authoring and validation | Implemented on feature branch; validation pending |
 | Reusable rendering library distribution | Planned |
 | Versioned application release packaging | Planned |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
