@@ -13,7 +13,7 @@ public sealed class PdfOverlayServiceTests
     public void Execute_ExistingPdfWithoutStationery_ReturnsProcessingFailure()
     {
         var renderer = new RecordingRenderer();
-        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer));
+        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer), new(renderer));
         var request = new CliRequest(DocumentInput.Create("source.pdf"), PdfOutput.Create("result.pdf"), PdfTestFixtures.CreateOptions(), null);
 
         Assert.AreEqual(CliExitCode.ProcessingFailed, service.Execute(request));
@@ -24,7 +24,7 @@ public sealed class PdfOverlayServiceTests
     public void Execute_RendererCancels_ReturnsCancellationExitCode()
     {
         var renderer = new RecordingRenderer { Cancel = true };
-        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer));
+        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer), new(renderer));
         var request = new CliRequest(DocumentInput.Create("source.md"), PdfOutput.Create("result.pdf"), PdfTestFixtures.CreateOptions(), null);
 
         Assert.AreEqual(CliExitCode.Cancelled, service.Execute(request));

@@ -6,6 +6,7 @@ using OverlayPDF.Application;
 using OverlayPDF.Cli;
 using OverlayPDF.Domain;
 using OverlayPDF.Markdown;
+using OverlayPDF.Tests.Shared.Application;
 using OverlayPDF.Tests.Shared.Logging;
 using OverlayPDF.Tests.Shared.Pdf;
 using Path = System.IO.Path;
@@ -34,7 +35,7 @@ public sealed class PdfOverlayServiceLoggingTests
             var logger = new RecordingLogger<PdfOverlayService>(enabled);
             var generator = CreateGenerator(NullLogger<PdfGenerator>.Instance, options);
             var merger = new PdfMerger(NullLogger<PdfMerger>.Instance, Options.Create(options));
-            var service = new PdfOverlayService(logger, new(generator), new(merger));
+            var service = new PdfOverlayService(logger, new(generator), new(merger), new(new RecordingRenderer()));
             var request = new CliRequest(DocumentInput.Create(input), PdfOutput.Create(output), options, null);
 
             Assert.AreEqual(CliExitCode.OutputUnavailable, service.Execute(request));
@@ -78,7 +79,8 @@ public sealed class PdfOverlayServiceLoggingTests
             var logger = new RecordingLogger<PdfOverlayService>(enabled);
             var service = new PdfOverlayService(logger,
                 new(CreateGenerator(NullLogger<PdfGenerator>.Instance, options)),
-                new(new PdfMerger(NullLogger<PdfMerger>.Instance, Options.Create(options))));
+                new(new PdfMerger(NullLogger<PdfMerger>.Instance, Options.Create(options))),
+                new(new RecordingRenderer()));
             var stationery = new StationeryTemplates(DocumentPath.Create(template), DocumentPath.Create(template));
             var request = new CliRequest(DocumentInput.Create(input), PdfOutput.Create(output), options, stationery);
 

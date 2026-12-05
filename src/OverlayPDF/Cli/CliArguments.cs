@@ -9,19 +9,21 @@ internal sealed record CliArguments(
     PdfOutput? ExplicitOutput = null,
     bool OverwriteExisting = true,
     DocumentPath? ConfigurationFile = null,
-    bool ListTemplates = false)
+    bool ListTemplates = false,
+    IReadOnlyList<DocumentInput>? CompositionInputs = null)
 {
     internal DocumentInput Input => Document ?? throw new InvalidOperationException("This command has no input document.");
 
     internal static CliArguments Parse(string[] args)
     {
-        string? input = null;
+        List<string> inputs = [];
         string? template = null;
         string? output = null;
         string? config = null;
         bool? overwrite = null;
         var noTemplate = false;
         var listTemplates = false;
+        var compose = false;
         var positionalOnly = false;
 
         for (var i = 0; i < args.Length; i++)
@@ -57,6 +59,9 @@ internal sealed record CliArguments(
                     case "--no-template" when separator < 0:
                         noTemplate = true;
                         break;
+                    case "--compose" when separator < 0:
+                        compose = true;
+                        break;
                     case "--list-templates" when separator < 0:
                         listTemplates = true;
                         break;
@@ -71,35 +76,40 @@ internal sealed record CliArguments(
                 continue;
             }
 
-            if (input is not null)
-                throw new ArgumentException("Specify exactly one input file.");
-            input = arg;
+            inputs.Add(arg);
         }
 
         var configurationFile = config is null ? null : DocumentPath.Create(config);
         if (listTemplates)
         {
-            if (input is not null || template is not null || noTemplate || output is not null || overwrite.HasValue)
+            if (inputs.Count != 0 || template is not null || noTemplate || output is not null || overwrite.HasValue || compose)
                 throw new ArgumentException("--list-templates may only be combined with --config.");
             return new(null, null, false, ConfigurationFile: configurationFile, ListTemplates: true);
         }
 
-        if (string.IsNullOrWhiteSpace(input))
+        if (inputs.Count == 0 || inputs.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException("No input file specified.");
+        if (compose && (inputs.Count < 2 || output is null))
+            throw new ArgumentException("--compose requires at least two input files and an explicit --output.");
+        if (!compose && inputs.Count != 1)
+            throw new ArgumentException("Specify exactly one input file or use --compose.");
         if (template is not null && noTemplate)
             throw new ArgumentException("--template and --no-template cannot be combined.");
 
-        var document = DocumentInput.Create(input);
-        if (noTemplate && document.Kind != DocumentKind.Markdown)
+        DocumentInput[] documents = [.. inputs.Select(DocumentInput.Create)];
+        var document = documents[0];
+        if (!compose && noTemplate && document.Kind != DocumentKind.Markdown)
             throw new ArgumentException("--no-template is supported only for Markdown inputs.");
 
         var overwriteExisting = overwrite ?? true;
         var explicitOutput = output is null ? null : PdfOutput.Create(output, overwriteExisting);
         if (explicitOutput is not null &&
-            explicitOutput.Path.Value.Equals(document.Path.Value, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            documents.Any(source => explicitOutput.Path.Value.Equals(source.Path.Value,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
             throw new ArgumentException("The output PDF cannot overwrite the input document.");
 
-        return new(document, template, noTemplate, explicitOutput, overwriteExisting, configurationFile);
+        return new(document, template, noTemplate, explicitOutput, overwriteExisting, configurationFile,
+            CompositionInputs: compose ? Array.AsReadOnly(documents) : null);
     }
 
     private static string ReadOptionValue(string[] args, ref int index, int separator, string? currentValue, string option)

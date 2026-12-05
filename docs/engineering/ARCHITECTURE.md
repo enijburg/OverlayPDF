@@ -2,7 +2,7 @@
 
 ## Scope
 
-OverlayPDF is a one-shot document processing application. Its two use cases are generating PDFs from Markdown (with optional stationery) and applying stationery to existing PDFs. The domain models document locations, supported formats, stationery pairs and PDF page layout. It does not invent aggregates, repositories, persistence or an event bus for a stateless rendering workflow.
+OverlayPDF is a one-shot document processing application. Its three use cases are generating PDFs from Markdown (with optional stationery), applying stationery to existing PDFs and composing ordered Markdown/PDF documents. The domain models document locations, supported formats, stationery pairs and PDF page layout. It does not invent aggregates, repositories, persistence or an event bus for a stateless rendering workflow.
 
 ## Assembly graph
 
@@ -20,7 +20,7 @@ flowchart TD
     Tests --> Domain
 ```
 
-Arrows indicate compile-time dependencies. Domain and Application have no external package references. Application knows rendering ports, not implementations. The CLI composes the services and translates configuration/argument/processing errors into the existing exit codes. Infrastructure implements both rendering ports and owns iText, Markdig, logging adapters, filesystem staging, PDF-specific options and template composition. No other production assembly uses iText or Markdig directly. The renderer and options types retain their original C# namespaces through the Infrastructure project's explicit root namespace; their assembly identity changes. The executable remains named OverlayPDF.
+Arrows indicate compile-time dependencies. Domain and Application have no external package references. Application knows rendering ports, not implementations. The CLI composes the services and translates configuration/argument/processing errors into the existing exit codes. Infrastructure implements the rendering ports and owns iText, Markdig, logging adapters, filesystem staging, PDF-specific options and template composition. No other production assembly uses iText or Markdig directly. The renderer and options types retain their original C# namespaces through the Infrastructure project's explicit root namespace; their assembly identity changes. The executable remains named OverlayPDF.
 
 ## Vertical slices
 
@@ -28,6 +28,7 @@ Arrows indicate compile-time dependencies. Domain and Application have no extern
 | --- | --- | --- | --- | --- |
 | Generate Markdown PDF | GenerateMarkdownPdfCommand | GenerateMarkdownPdfHandler | IMarkdownPdfRenderer | PdfGenerator |
 | Stamp existing PDF | StampExistingPdfCommand | StampExistingPdfHandler | IExistingPdfRenderer | PdfMerger |
+| Compose documents | ComposeDocumentsCommand | ComposeDocumentsHandler | ICompositionPdfRenderer | PdfDocumentComposer |
 
 The Markdown handler chooses standalone rendering or a complete stationery pair. The existing-PDF handler requires a PDF source and a complete stationery pair. Commands are immutable and handlers reject a source of the wrong kind before calling an adapter. No mediator library is required.
 
@@ -43,7 +44,7 @@ The Markdown handler chooses standalone rendering or a complete stationery pair.
 
 Configuration binding continues to use the existing PdfOverlayOptions DTO and existing JSON keys. Before rendering, options validate into immutable PageMargins. The iText page geometry adapter maps PDF page metadata to the domain geometry value. File existence, actual PDF validation, resource retrieval, atomic publication and source/output collision checks remain at the appropriate I/O boundary. Paths represent lexical locations, not verified filesystem identities.
 
-The CLI owns explicit configuration-file selection, argument parsing, template discovery and input/output path resolution. The template catalog lists configured names without opening stationery or input files and shares default-name selection with rendering. An explicit JSON configuration replaces the default configuration sources; relative configuration-owned paths are resolved before constructing the request. Both application slices carry the same `PdfOutput` value to their rendering ports. Infrastructure enforces the overwrite policy when publishing the final staged PDF, not on internal temporary files. Legacy direct renderer calls retain replace-on-success behavior.
+The CLI owns explicit configuration-file selection, argument parsing, template discovery and input/output path resolution. The template catalog lists configured names without opening stationery or input files and shares default-name selection with rendering. An explicit JSON configuration replaces the default configuration sources; relative configuration-owned paths are resolved before constructing the request. All application slices carry the same `PdfOutput` value to their rendering ports. Infrastructure enforces the overwrite policy when publishing the final staged PDF, not on internal temporary files. Legacy direct renderer calls retain replace-on-success behavior.
 
 ## Cooperative cancellation
 
@@ -98,6 +99,8 @@ The test project retains its assembly identity, package references, test runner 
 ## Rendering robustness boundary
 
 MarkdownSourceReader validates bounded source bytes and strict text encoding. MarkdownProcessor recognizes real, closed custom fences using Markdig source locations and applies edits against the original text, keeping literal code and raw HTML outside directive replacement. Its per-document signature field-name registry prevents duplicate generated form names. TimelineRenderer validates task durations and scales bars into the fixed viewport. LocalMarkdownResourceRetriever preserves its existing access and byte-limit policy, records I/O failures, and checks local PNG header dimensions before decoding. These responsibilities remain in Infrastructure; no new dependencies or application/domain responsibilities are introduced.
+
+Composition is a separate application slice with an immutable ordered input snapshot, destination and optional stationery pair. The Infrastructure composer renders each Markdown input against its original resource root and the final stationery geometry, suppressing per-part footers and TOCs. Private normalized PDF copies isolate form-field names and local destinations before page copying with iText's form-aware copier. It verifies copied field types, values, widget counts and page references, and local link page mappings. Namespaced named destinations and remapped outline trees retain source navigation. An optional front-matter TOC is rendered against actual content offsets and checked for stable pagination; temporary URI markers are converted to local PDF destinations before publication. Stationery and page numbers are applied once to the complete document. Unsupported signing/form/navigation semantics fail closed. Page-oriented composition is not a general catalog merger; document-level metadata, attachments, JavaScript and conformance/tag structures are outside its preservation contract. See the README composition documentation.
 
 Native digital signature fields are opt-in through the complete top-level `digital-signatures` fence. The shared signature table renderer allocates field names across both kinds of block and returns an explicit native-field manifest from preprocessing. pdfHTML creates temporary text widgets to establish the exact page geometry; `DigitalSignatureFieldFinalizer` replaces only recorded blank, flat, single-widget placeholders using the native iText signature field builder. It applies the configured unsigned widget appearance and sets the AcroForm signature-exists flag. Finalization occurs in the existing standalone or stationery stamping pass after TOC pagination, and publication still occurs only after success. No certificate, private key or signing service belongs to the production workflow.
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OverlayPDF.Application;
+using OverlayPDF.Application.ComposeDocuments;
 using OverlayPDF.Application.GenerateMarkdownPdf;
 using OverlayPDF.Application.StampExistingPdf;
 using OverlayPDF.Cli;
@@ -10,14 +11,19 @@ namespace OverlayPDF;
 internal sealed partial class PdfOverlayService(
     ILogger<PdfOverlayService> logger,
     GenerateMarkdownPdfHandler generateMarkdown,
-    StampExistingPdfHandler stampPdf)
+    StampExistingPdfHandler stampPdf,
+    ComposeDocumentsHandler composeDocuments)
 {
     internal CliExitCode Execute(CliRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (request.Input.Kind == DocumentKind.Markdown)
+            if (request.CompositionInputs is { } inputs)
+            {
+                composeDocuments.Execute(new(inputs, request.Output, request.Stationery), cancellationToken);
+            }
+            else if (request.Input.Kind == DocumentKind.Markdown)
             {
                 generateMarkdown.Execute(new(request.Input, request.Output, request.Stationery), cancellationToken);
             }

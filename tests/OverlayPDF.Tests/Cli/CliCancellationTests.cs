@@ -69,7 +69,7 @@ public sealed class CliCancellationTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var renderer = new RecordingRenderer();
-        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer));
+        var service = new PdfOverlayService(NullLogger<PdfOverlayService>.Instance, new(renderer), new(renderer), new(renderer));
         var request = new CliRequest(DocumentInput.Create("source.md"), PdfOutput.Create("output.pdf"), PdfTestFixtures.CreateOptions(), null);
 
         Assert.AreEqual(CliExitCode.Cancelled, service.Execute(request, cancellation.Token));
@@ -110,7 +110,7 @@ public sealed class CliCancellationTests
             var generator = new PdfGenerator(Options.Create(options),
                 new MarkdownProcessor(new MermaidRenderer(NullLogger<MermaidRenderer>.Instance)), NullLogger<PdfGenerator>.Instance);
             var merger = new PdfMerger(NullLogger<PdfMerger>.Instance, Options.Create(options));
-            var service = new PdfOverlayService(logger, new(generator), new(merger));
+            var service = new PdfOverlayService(logger, new(generator), new(merger), new(new RecordingRenderer()));
             var request = new CliRequest(DocumentInput.Create(input), PdfOutput.Create(output), options, stationery);
 
             Assert.AreEqual(CliExitCode.Success, service.Execute(request, cancellation.Token));

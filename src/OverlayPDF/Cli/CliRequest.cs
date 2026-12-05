@@ -7,7 +7,8 @@ internal sealed record CliRequest(
     DocumentInput Input,
     PdfOutput Output,
     PdfOverlayOptions Options,
-    StationeryTemplates? Stationery)
+    StationeryTemplates? Stationery,
+    IReadOnlyList<DocumentInput>? CompositionInputs = null)
 {
     internal static CliRequest Resolve(CliArguments arguments, IConfiguration configuration)
     {
@@ -46,6 +47,10 @@ internal sealed record CliRequest(
         else
             options.Validate();
 
+        if (arguments.CompositionInputs is not null && options.MarkdownLayout.Structure.GenerateTableOfContents &&
+            options.MarkdownLayout.Structure.TocPlacement != TableOfContentsPlacement.Beginning)
+            throw new InvalidOperationException("Composition supports a single table of contents at the beginning.");
+
         ResolveExplicitConfigurationPaths(arguments, options);
 
         StationeryTemplates? stationery = null;
@@ -72,7 +77,7 @@ internal sealed record CliRequest(
             destination.Path.Value.Equals(configFile.Value, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             throw new InvalidOperationException("The output PDF cannot overwrite the configuration file.");
 
-        return new(arguments.Input, destination, options, stationery);
+        return new(arguments.Input, destination, options, stationery, arguments.CompositionInputs);
     }
 
     private static void ResolveExplicitConfigurationPaths(CliArguments arguments, PdfOverlayOptions options)
