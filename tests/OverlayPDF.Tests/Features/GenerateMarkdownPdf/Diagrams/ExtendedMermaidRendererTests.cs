@@ -89,8 +89,8 @@ public sealed class ExtendedMermaidRendererTests
 
         var circles = xml.Descendants(Svg + "circle").ToArray();
         var axis = direction is "LR" or "RL" ? "cx" : "cy";
-        var first = Number(circles[0], axis);
-        var final = Number(circles[^1], axis);
+        var first = Number(circles.Single(circle => Number(circle, "r") == 14 && (string?)circle.Attribute("fill") == "#425466"), axis);
+        var final = Number(circles.Single(circle => Number(circle, "r") == 8), axis);
         if (direction is "BT" or "RL")
             Assert.IsGreaterThan(final, first);
         else
@@ -126,7 +126,8 @@ public sealed class ExtendedMermaidRendererTests
 
         var xml = Parse(definition);
         var labels = Labels(xml);
-        foreach (var label in new[] { "Customer", "Order", "Item", "+string Name", "+placeOrder()", "+int Id", "+submit()", "1", "*", "places", "contains" })
+        string[] expected = ["Customer", "Order", "Item", "+string Name", "+placeOrder()", "+int Id", "+submit()", "1", "*", "places", "contains"];
+        foreach (var label in expected)
             Assert.Contains(label, labels);
 
         Assert.HasCount(1, xml.Descendants(Svg + "polygon").ToArray());
@@ -240,7 +241,7 @@ public sealed class ExtendedMermaidRendererTests
         var bars = xml.Descendants(Svg + "rect").ToArray();
         Assert.HasCount(2, bars);
         Assert.AreEqual(Number(bars[0], "x") + Number(bars[0], "width"), Number(bars[1], "x"), 0.02);
-        Assert.AreEqual(Number(bars[1], "width") / Number(bars[0], "width"), 3.5, 0.01);
+        Assert.AreEqual(3.5, Number(bars[1], "width") / Number(bars[0], "width"), 0.01);
         var milestone = xml.Descendants(Svg + "polygon").Single();
         var points = ReadPoints(milestone);
         Assert.AreEqual(Number(bars[1], "x") + Number(bars[1], "width"), points[0].X, 0.02);
@@ -273,8 +274,8 @@ public sealed class ExtendedMermaidRendererTests
     {
         MermaidDiagramOptions options = new()
         {
-            MaximumWidthPixels = 400,
-            MaximumHeightPixels = 300,
+            MaximumWidthPixels = 200,
+            MaximumHeightPixels = 180,
             FontSizePixels = 16,
             NodeFillColor = "#abcdef",
             StrokeColor = "#123456",
@@ -284,8 +285,8 @@ public sealed class ExtendedMermaidRendererTests
         };
         var xml = Parse("stateDiagram-v2\n[*] --> Ready\nReady --> [*]", options);
         var root = xml.Root ?? throw new InvalidDataException("Missing SVG root.");
-        Assert.IsLessThanOrEqualTo(400.0, Number(root, "width"));
-        Assert.IsLessThanOrEqualTo(300.0, Number(root, "height"));
+        Assert.IsLessThanOrEqualTo(200.0, Number(root, "width"));
+        Assert.IsLessThanOrEqualTo(180.0, Number(root, "height"));
         Assert.Contains(element => (string?)element.Attribute("fill") == "#abcdef", xml.Descendants(Svg + "rect"));
         Assert.Contains(element => (string?)element.Attribute("stroke") == "#123456", xml.Descendants(Svg + "circle"));
         Assert.Contains(element => (string?)element.Attribute("fill") == "#654321", xml.Descendants(Svg + "text"));
