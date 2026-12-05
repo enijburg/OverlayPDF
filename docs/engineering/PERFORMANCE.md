@@ -79,6 +79,7 @@ When enabled, the application writes a single line beginning `OVERLAYPDF_PROFILE
 | pdf.compose / pdf.stationery | Branded Markdown composition / stationery stamping |
 | pdf.finalize | Standalone PDF bookmarks and page numbers |
 | pdf.stamp | Existing-PDF stamping including document closing |
+| pdf.decorate-pages | Page-decoration loop: numbering only for standalone Markdown; stationery application and optional numbering for branded Markdown and existing PDFs. Excludes PDF reopen, outline generation and document closing. |
 | output.atomic / output.validate / output.publish | Atomic output lifecycle, reopened PDF page count and final rename |
 
 The listener records trace-local span IDs and parent IDs, monotonic phase durations, and process-wide managed allocation deltas from GC.GetTotalAllocatedBytes(precise: true). Root measurements begin after profiler setup and exclude report serialization. GC generation counts are collection-count deltas over the managed run. Phase timings and allocations are inclusive and can overlap; do not sum them to calculate totals. Allocation values include the profiler's own overhead and allocations by other managed threads. They do not measure retained heap, native allocations, peak RSS or GC pause time. Separate instrumented runs keep precise GC counter overhead out of the reported timing samples. Benchmark process wall time includes runtime startup; managed profile time does not.
@@ -95,6 +96,28 @@ Reports under `artifacts/performance/<run>/` contain:
 - Git revision, host/SDK/runtime information, selected runtime tuning, four assembly hashes, fixture and harness hashes, and normalized configuration fingerprints.
 
 A comparison requires a successful version-2 baseline and fresh builds, matching host descriptors, SDK/runtimes, benchmark settings, runtime-tuning metadata, harness and fixture writer hashes, workload inputs/configuration and observed page counts. This checks recorded compatibility; it cannot prove the same physical CPU, system load, fonts or power configuration. Compare on the same physical host and filesystem. Old schema reports are not accepted. Median absolute and percentage deltas are informational; there is no automatic regression threshold.
+
+## Recorded Windows baseline and repeatability
+
+The profiling implementation in [PR #15](https://github.com/enijburg/OverlayPDF/pull/15) was validated on Windows and Ubuntu 24.04 WSL: 337/337 tests, 95.91% line coverage, 92.61% branch coverage, and all eight WSL visual scenarios matched the pinned reference. The Windows benchmark revision was `3063e6cee05b2dabb79902ffe3ba74207a64200f` (merged as `fb4f81c9fe4c560c630bf53d128f42d92bce9b87`). Both full Windows runs used 1, 10 and 100 requested sections/pages, 20 timing samples and 3 profiling samples per configuration. Each run covered 13 configurations. Keep both original summary.json reports as comparison controls. Measurements are host- and fixture-specific, not timing guarantees.
+
+| Configuration | First median ms | Repeat median ms | First allocated MiB | Repeat allocated MiB |
+|---|---:|---:|---:|---:|
+| Startup | 50.2 | 43.2 | 0.00 (rounded) | 0.00 (rounded) |
+| Markdown 100 | 1698.3 | 1476.8 | 221.84 | 221.75 |
+| Stationery 100 | 1687.8 | 1491.1 | 248.83 | 248.74 |
+| Stamp 100 | 403.1 | 395.1 | 118.93 | 118.93 |
+| Rich 100 | 1726.0 | 1726.9 | 235.58 | 235.58 |
+
+The complete 13-scenario results and phase analysis are recorded in PR #15. In the first run, 100-section Markdown HTML conversion accounted for about 70% of managed execution time (1080 ms, 136.62 MiB allocated). Preparation allocated about 21–22 MiB per conversion irrespective of section count; standalone finalization allocated 60.91 MiB and stationery stamping 87.80 MiB for their respective 100-section inputs. These are inclusive phase measurements, not allocation-stack attribution.
+
+The second same-revision run varied from approximately 14% faster to 0.05% slower in median wall time, while all rounded non-startup allocation values varied by less than 0.7%. This is observed repeatability, not a statistically established regression budget. Prioritize reductions in managed allocations for the first page-decoration experiment, and confirm timing changes with repeated, preferably alternating, control/candidate runs on the same host and stable runtime settings. Do not select only the slower control to inflate an improvement.
+
+## Page-rendering optimization experiment
+
+All three renderer paths previously created a new Helvetica PdfFont for each continuation page. The document-scoped PdfPageRenderer now lazily creates the same font once per output PDF and reuses it for subsequent numbered pages. It is not a shared or static font cache: iText font resources belong to the document that writes them. No page-number font is created when there is no numbered page. The existing font settings, geometry, alignment, rotation handling, artifact marking and output publication semantics are unchanged. Repeated-document tests cover the actual emitted font reference and text in the reopened output.
+
+The additional `pdf.decorate-pages` phase isolates the page loop from read/write setup, outlines and close. It is present once per applicable render rather than once per page to avoid sampling overhead proportional to page count. Standalone Markdown only runs the loop when page numbering is enabled; branded Markdown and existing-PDF stamping also decorate pages with stationery. The new phase has no historical baseline; compare root allocations, uninstrumented wall time and the existing inclusive parent phases against the original reports. Keep the harness and fixture writer unchanged so the schema-2 baseline comparison remains compatible. The optimization is an experiment until the mandatory structural and visual gates pass and repeated measurements demonstrate an improvement; no savings are assumed from the number of font instances alone.
 
 ## Validation and follow-up
 
