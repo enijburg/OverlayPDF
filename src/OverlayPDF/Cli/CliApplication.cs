@@ -4,7 +4,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
+using OverlayPDF.Application.ComposeDocuments;
 using OverlayPDF.Application.GenerateMarkdownPdf;
+using OverlayPDF.Composition;
 using OverlayPDF.Application.StampExistingPdf;
 using OverlayPDF.Diagnostics;
 using OverlayPDF.Markdown;
@@ -26,11 +28,13 @@ internal static class CliApplication
             Console.WriteLine("""
                 Usage: OverlayPDF [--template NAME | --no-template] [--output FILE.pdf] [--config FILE.json]
                                   [--overwrite | --no-overwrite] INPUT.md|INPUT.pdf
+                       OverlayPDF --compose --output FILE.pdf [--template NAME | --no-template] INPUT INPUT [INPUT ...]
                        OverlayPDF --list-templates [--config FILE.json]
 
                 Options:
                   -t, --template NAME     Select a named stationery template.
-                      --no-template        Render standalone Markdown.
+                      --no-template        Render Markdown or a composition without stationery.
+                      --compose            Combine two or more Markdown/PDF inputs in the supplied order.
                   -o, --output FILE.pdf   Choose the destination PDF (default: beside the input).
                   -c, --config FILE.json  Use an explicit JSON configuration instead of appsettings.json.
                       --overwrite          Replace an existing output after successful rendering (default).
@@ -52,10 +56,16 @@ internal static class CliApplication
             return CliExitCode.InvalidArguments;
         }
 
-        if (!arguments.ListTemplates && !File.Exists(arguments.Input.Path.Value))
+        if (!arguments.ListTemplates)
         {
-            Console.Error.WriteLine($"Input file not found: {arguments.Input.Path.Value}");
-            return CliExitCode.InputUnavailable;
+            foreach (var input in arguments.CompositionInputs ?? [arguments.Input])
+            {
+                if (!File.Exists(input.Path.Value))
+                {
+                    Console.Error.WriteLine($"Input file not found: {input.Path.Value}");
+                    return CliExitCode.InputUnavailable;
+                }
+            }
         }
 
         try
@@ -98,6 +108,8 @@ internal static class CliApplication
             builder.Services.AddTransient<IExistingPdfRenderer, PdfMerger>();
             builder.Services.AddTransient<GenerateMarkdownPdfHandler>();
             builder.Services.AddTransient<StampExistingPdfHandler>();
+            builder.Services.AddTransient<ICompositionPdfRenderer, PdfDocumentComposer>();
+            builder.Services.AddTransient<ComposeDocumentsHandler>();
             builder.Services.AddTransient<PdfOverlayService>();
 
             using var host = builder.Build();
