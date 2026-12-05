@@ -8,7 +8,9 @@ namespace OverlayPDF.Tests.Shared.Pdf;
 public sealed class AtomicPdfOutputCancellationTests
 {
     [TestMethod]
-    public void Write_PreCancelled_DoesNotCreateStagingOrInvokeRenderer()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Write_PreCancelled_DoesNotCreateStagingOrInvokeRenderer(bool overwriteExisting)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-cancel-");
         try
@@ -17,7 +19,7 @@ public sealed class AtomicPdfOutputCancellationTests
             cancellation.Cancel();
             var target = Path.Combine(directory.FullName, "output.pdf");
             var exception = Assert.ThrowsExactly<OperationCanceledException>(() =>
-                AtomicPdfOutput.Write(target, _ => Assert.Fail("Cancelled work must not start."), cancellation.Token));
+                AtomicPdfOutput.Write(target, _ => Assert.Fail("Cancelled work must not start."), overwriteExisting, cancellation.Token));
 
             Assert.AreEqual(cancellation.Token, exception.CancellationToken);
             Assert.IsEmpty(directory.GetFileSystemInfos());
@@ -29,9 +31,10 @@ public sealed class AtomicPdfOutputCancellationTests
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void Write_CancelAfterRendering_DiscardsValidStagingPdf(bool destinationExists)
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public void Write_CancelAfterRendering_DiscardsValidStagingPdf(bool destinationExists, bool overwriteExisting)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-cancel-");
         try
@@ -46,7 +49,7 @@ public sealed class AtomicPdfOutputCancellationTests
                 {
                     PdfTestFixtures.CreatePdf(staging, PageSize.A4);
                     cancellation.Cancel();
-                }, cancellation.Token));
+                }, overwriteExisting, cancellation.Token));
 
             Assert.AreEqual(cancellation.Token, exception.CancellationToken);
             if (destinationExists)

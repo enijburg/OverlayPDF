@@ -138,7 +138,7 @@ dotnet OverlayPDF.dll --list-templates --config "configs/brand.json"
 | `--list-templates` | Print configured stationery names and default selection without opening documents or templates. May only be combined with `--config`. |
 | `-h`, `--help` | Show usage |
 
-Value options accept separate arguments or `--option=value` (including short forms). Use `--` before an input filename beginning with a hyphen. Overwrite options are mutually exclusive. Output paths must differ from the input, selected stationery, configured stylesheet and explicit configuration file; do not address inputs and destinations through filesystem aliases. Output publication remains staged and cancellation-aware.
+Value options accept separate arguments or `--option=value` (including short forms). Use `--` before an input filename beginning with a hyphen. Overwrite options are mutually exclusive. Output paths must differ from the input, selected stationery, explicit configuration file and any stylesheet used during Markdown rendering; do not address inputs and destinations through filesystem aliases. Output publication remains staged and cancellation-aware.
 
 | Exit code | Meaning |
 |---:|---|
