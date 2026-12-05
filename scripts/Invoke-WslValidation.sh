@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 6 && $# -ne 7 ]]; then
-    echo "Usage: Invoke-WslValidation.sh BUNDLE REPORT REVISION CONFIGURATION LINE_FLOOR BRANCH_FLOOR [true|false]" >&2
+if [[ $# -ne 6 && $# -ne 7 && $# -ne 8 ]]; then
+    echo "Usage: Invoke-WslValidation.sh BUNDLE REPORT REVISION CONFIGURATION LINE_FLOOR BRANCH_FLOOR [VISUAL=true|false] [NO_PROGRESS=true|false]" >&2
     exit 2
 fi
 bundle=$1
@@ -12,6 +12,11 @@ configuration=$4
 line_floor=$5
 branch_floor=$6
 visual=${7:-false}
+no_progress=${8:-false}
+if [[ "$no_progress" != true && "$no_progress" != false ]]; then
+    echo 'Invalid progress flag; expected true or false.' >&2
+    exit 2
+fi
 if [[ "$visual" != true && "$visual" != false ]]; then
     echo 'Invalid visual regression flag; expected true or false.' >&2
     exit 2
@@ -58,5 +63,8 @@ validation_args=(-SkipPull -IncludePublish -Configuration "$configuration"
     -MinimumLineCoverage "$line_floor" -MinimumBranchCoverage "$branch_floor")
 if [[ "$visual" == true ]]; then
     validation_args+=(-IncludeVisualRegression)
+fi
+if [[ "$no_progress" == true ]]; then
+    validation_args+=(-NoProgress)
 fi
 pwsh -NoLogo -NoProfile -File ./scripts/Invoke-Validation.ps1 "${validation_args[@]}"

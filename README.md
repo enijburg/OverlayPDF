@@ -169,7 +169,7 @@ Edit `appsettings.json` beside the executable to define named template configura
 }
 ```
 
-The reserved `no_template` section configures standalone Markdown output (A4), selected by `--no-template`. It may also specify `FontsDirectory` for custom fonts. All margin values are in PDF points (72 points = 1 inch). The following defaults apply when a setting is omitted; the shipped sample configuration overrides some of them.
+The reserved `no_template` section configures standalone Markdown output (A4 by default), selected by `--no-template`. It may also specify `FontsDirectory` for custom fonts. All margin values are in PDF points (72 points = 1 inch). The following defaults apply when a setting is omitted; the shipped sample configuration overrides some of them.
 
 | Setting | Description | Default |
 |---|---|---|
@@ -186,6 +186,12 @@ The reserved `no_template` section configures standalone Markdown output (A4), s
 | `RightMarginPoints` | Right margin for Markdown content (in points) | `60` |
 | `AddPageNumbers` | Show page numbers on continuation pages | `false` |
 | `PageNumberAlignment` | Horizontal position: `Left`, `Center`, or `Right` | `Center` |
+| `NumberFirstPage` | Include page 1 when numbering is enabled | `false` |
+| `PageNumberStart` | Logical number of the first physical page | `1` |
+| `PageNumberFormat` | Printable ASCII format with `{page}` and optional `{total}` (physical page count) | `{page}` |
+| `PageNumberFontSizePoints` | Helvetica page-number size | `9` |
+| `PageNumberBottomOffsetPoints` | Baseline above the visible bottom edge | `18` |
+| `MarkdownLayout` | Optional per-template Markdown layout settings | Legacy appearance |
 | `ExistingPdfTemplateFit` | `RequireMatchingPageGeometry` or explicit `ScaleTemplateToFit` | `RequireMatchingPageGeometry` |
 
 Existing PDFs are stamped in place in the staged output rather than flattened into page-sized form objects. Their content, page geometry, annotations, bookmarks and form structures are retained. Top and bottom content margins apply to Markdown only; existing PDF content is never translated or clipped. Use compatible single-page stationery (matching page rotation); opt into proportional stationery scaling if dimensions differ. Signed/certified and encrypted source PDFs are rejected. Adding stationery does not guarantee continued PDF/A or PDF/UA conformance, and enabling page numbers adds new numbers without removing numbering already present in the input.
@@ -357,6 +363,44 @@ Embedded images and CSS may read regular local files within the input Markdown d
 
 ### Styling
 
+Per-template `MarkdownLayout` settings override the legacy defaults. For example, inside `PdfOverlayOptions.no_template` (or any named template):
+
+```json
+{
+  "DefaultFontFamily": "Helvetica",
+  "MarkdownLayout": {
+    "PageFormat": "Letter",
+    "Landscape": true,
+    "BodyFontSizePoints": 12,
+    "BodyLineHeight": 1.5,
+    "BodyColor": "#263447",
+    "Heading1": { "FontSizePoints": 26, "Color": "#174A70" },
+    "Heading2": { "FontSizePoints": 18, "MarginTopPixels": 20 },
+    "NumberHeadings": true,
+    "TableFontSizePoints": 10,
+    "TableCellPaddingPixels": 6,
+    "TableHeaderColor": "#DFEAF0",
+    "StripeTableRows": true,
+    "TableEvenRowColor": "#F2F5F7",
+    "CodeFontSizePoints": 9,
+    "CodeBackgroundColor": "#F5F5F5"
+  },
+  "AddPageNumbers": true,
+  "NumberFirstPage": true,
+  "PageNumberStart": 1,
+  "PageNumberFormat": "Page {page} of {total}",
+  "PageNumberFontSizePoints": 10,
+  "PageNumberBottomOffsetPoints": 20
+}
+```
+
+- Paper formats: A4, A3, Letter, Legal and Custom. Custom requires positive finite `CustomWidthPoints` and `CustomHeightPoints`. Portrait (default) uses the shorter side as width; Landscape reverses that. These dimensions apply **only to standalone Markdown**; branded Markdown uses the actual stationery geometry and existing PDFs retain their page geometry.
+- Margins remain the existing per-template point settings. Font sizes are points, heading spacing and table padding/borders are CSS pixels. Colours are three- or six-digit hexadecimal values. Omitted background colours retain the translucent defaults.
+- `Heading1`–`Heading3` override existing styles; optional `Heading4`–`Heading6` use the heading style settings `FontSizePoints`, `Color`, `MarginTopPixels`, and `MarginBottomPixels`. Numbering applies to top-level Markdown headings and their bookmarks, without changing existing anchor IDs; skipped levels have zero components (e.g. 1.0.1).
+- Tables support `TableHeaderBorderColor`, `TableHeaderBorderWidthPixels`, `TableCellBorderColor`, `TableCellBorderWidthPixels`, header/alternate-row colours, and opt-in alternating row classes. Code supports `CodeFontFamily`, `CodeFontSizePoints`, `CodeBackgroundColor`, `CodeBorderColor`, and `CodeBorderWidthPixels`.
+- Optional `StylesheetPath` loads trusted, bounded local CSS after built-in styles. Relative paths resolve against the configured template directory, or executable directory without stationery. CSS resource URLs remain relative to the Markdown source directory and subject to the existing resource-retrieval policy. Keep page geometry and margins in the typed settings; custom CSS is subject to pdfHTML capabilities and may override built-in styles. Missing, invalidly encoded or HTML-style-element-containing stylesheets fail rendering rather than replacing an existing PDF. Unsupported CSS syntax or properties may be ignored by pdfHTML.
+- Page-number formatting applies to all renderer paths and continues to use document-scoped Helvetica. The first page is excluded unless explicitly enabled; `{total}` always means the physical page count.
+
 Default styling applied to Markdown-generated PDFs:
 
 | Element | Style |
@@ -412,14 +456,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #17](https://github.com/enijburg/OverlayPDF/pull/17), commit [a874b5c](https://github.com/enijburg/OverlayPDF/commit/a874b5c92ff6eba051069afbe609666572424464), merged into main on 2026-12-05 as `ad6744f`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #18](https://github.com/enijburg/OverlayPDF/pull/18), commit [51d8006](https://github.com/enijburg/OverlayPDF/commit/51d8006578f1de632543cac4fef27053c000e8ca), merged into main on 2026-12-05 as `c138c06`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 345/345 | 345/345 | All |
+| Tests passed | 364/364 | 364/364 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 95.96% | 95.96% | 95% |
-| Branch coverage | 92.77% | 92.77% | 90% |
+| Line coverage | 96.01% | 96.01% | 95% |
+| Branch coverage | 92.78% | 92.78% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -500,12 +544,12 @@ Completed milestones and planned engineering work:
 | Performance profiling and repeatable throughput benchmarks | Complete ([PR #15](https://github.com/enijburg/OverlayPDF/pull/15)); Windows baseline and repeatability check passed |
 | Page-rendering optimization | Complete ([PR #16](https://github.com/enijburg/OverlayPDF/pull/16)); about 6 MiB less cumulative managed allocation for ordinary 100-page workloads, unchanged reference visuals |
 | PDF initialization profiling | Complete ([PR #17](https://github.com/enijburg/OverlayPDF/pull/17)); standard-font registration isolated as the dominant preparation allocation cost |
-| Standard-font program reuse | Candidate implemented; structural, visual and performance validation pending |
-| PDF initialization and conversion optimization | Further allocation-stack investigation planned |
-| Allocation and peak memory benchmarks | Managed allocation profiling implemented; peak/native memory measurement planned |
-| Native AOT compatibility investigation | Planned |
+| Standard-font program reuse | Complete ([PR #18](https://github.com/enijburg/OverlayPDF/pull/18)); 364 tests and 8 visual comparisons passed, 96.01% line and 92.78% branch coverage. About 4 MiB less cumulative managed allocation per Markdown conversion; latency impact inconclusive. |
+| Document layout configuration | Implemented on feature branch; validation pending |
+| Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
+| Additional performance instrumentation and Native AOT | Deferred |
 
-Performance optimization must preserve the existing structural tests, visual reference contract and mandatory coverage floors. Native AOT is an investigation, not a supported deployment mode.
+Retain the existing benchmark tooling for targeted regression investigations. Prioritize functionality, maintainability and usability; Native AOT is not a supported deployment mode.
 
 ### Engineering documentation
 

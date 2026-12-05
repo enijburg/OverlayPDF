@@ -62,7 +62,7 @@ if ($IncludeWsl) {
     $wslArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Invoke-WslTests.ps1'),
         '-Distribution', $WslDistribution, '-Configuration', $Configuration,
         '-MinimumLineCoverage', $MinimumLineCoverage.ToString($invariant),
-        '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant))
+        '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant), '-NoProgress')
     if ($IncludeVisualRegression) { $wslArguments += '-IncludeVisualRegression' }
     if (-not [string]::IsNullOrWhiteSpace($WslRepositoryPath)) {
         $wslArguments += @('-RepositoryPath', $WslRepositoryPath)
@@ -71,18 +71,114 @@ if ($IncludeWsl) {
 }
 Add-Step 'diff' 'git' @('diff', '--check')
 Add-Step 'staged-diff' 'git' @('diff', '--cached', '--check')
+# Animate only a real console. Plain output remains suitable for CI and transcripts.
+$showLiveProgress = $false
+if (-not $NoProgress -and $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected) {
+    try {
+        $showLiveProgress = [Console]::WindowWidth -ge 62 -and
+            $null -ne (Get-Command Start-ThreadJob -ErrorAction SilentlyContinue)
+    }
+    catch {
+        # Some hosts expose ConsoleHost but do not have a usable console window.
+    }
+}
+
+function Start-StepProgress {
+    param([string] $Label, [Diagnostics.Stopwatch] $Watch)
+
+    if (-not $showLiveProgress) { return $null }
+
+    # The worker renders the spinner only. Native commands still execute in
+    # the original runspace with their existing arguments and log redirection.
+    $stop = [Threading.ManualResetEventSlim]::new($false)
+    try {
+        $job = Start-ThreadJob -ArgumentList $Label, $Watch, $stop -ScriptBlock {
+            param($Label, $Watch, $Stop)
+
+            # Explicit code points also work when Windows PowerShell reads a BOM-less script.
+            $frames = @([char]0x280B, [char]0x2819, [char]0x2839, [char]0x2838, [char]0x283C,
+                [char]0x2834, [char]0x2826, [char]0x2827, [char]0x2807, [char]0x280F)
+            $frame = 0
+            while (-not $Stop.IsSet) {
+                $line = '{0} {1} RUNNING  {2}' -f $Label, $frames[$frame],
+                    $Watch.Elapsed.ToString('hh\:mm\:ss')
+                [Console]::Write("`r{0,-60}" -f $line)
+                $frame = ($frame + 1) % $frames.Count
+                if ($Stop.Wait(150)) { break }
+            }
+        }
+    }
+    catch {
+        $stop.Dispose()
+        return $null
+    }
+
+    return [pscustomobject]@{ Job = $job; Stop = $stop }
+}
+
+function Stop-StepProgress {
+    param($Progress)
+
+    if ($null -eq $Progress) { return }
+
+    $Progress.Stop.Set()
+    try {
+        $Progress.Job | Wait-Job -Timeout 2 -ErrorAction SilentlyContinue | Out-Null
+    }
+    finally {
+        $Progress.Job | Remove-Job -Force -ErrorAction SilentlyContinue
+        $Progress.Stop.Dispose()
+    }
+}
+
+function Write-StepResult {
+    param(
+        [string] $Label,
+        [ValidateSet('PASSED', 'FAILED')]
+        [string] $Status,
+        [string] $Duration,
+        [switch] $ReplaceLine
+    )
+
+    $symbol = if ($Status -eq 'PASSED') { '+' } else { '!' }
+    $line = '{0} {1} {2,-7}  {3}' -f $Label, $symbol, $Status, $Duration
+    if ($ReplaceLine) {
+        $color = if ($Status -eq 'PASSED') { 'Green' } else { 'Red' }
+        Write-Host ("`r{0,-60}" -f $line) -ForegroundColor $color
+    }
+    else {
+        Write-Host $line.TrimEnd()
+    }
+}
+
 $failed = $false
 $index = 0
+$previousConsoleOutputEncoding = $null
 Push-Location $root
 try {
+    if ($showLiveProgress) {
+        try {
+            if ([Console]::OutputEncoding.CodePage -ne 65001) {
+                $previousConsoleOutputEncoding = [Console]::OutputEncoding
+                [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            }
+        }
+        catch { $showLiveProgress = $false }
+    }
+
     foreach ($step in $steps) {
         $index++
+        $label = '[{0}/{1}] {2,-17}' -f $index, $steps.Count, $step.Name
         if ($failed) {
-            Write-Host "[$index/$($steps.Count)] $($step.Name) NOT RUN"
+            Write-Host "$label   NOT RUN"
             continue
         }
         $log = Join-Path $logRoot ($step.Name + '.log')
         $watch = [Diagnostics.Stopwatch]::StartNew()
+        $progress = Start-StepProgress $label $watch
+        if ($null -eq $progress) { Write-Host "$label   RUNNING" }
+        $details = [System.Collections.Generic.List[string]]::new()
+        $stepError = $null
         $arguments = $step.Arguments
         try {
             & $step.Executable @arguments 2>&1 | ForEach-Object { "$_" } | Set-Content -Path $log
@@ -95,7 +191,7 @@ try {
                 if ([int] $counts.total -le 0 -or [int] $counts.executed -le 0 -or [int] $counts.failed -gt 0) {
                     throw 'Empty or failed test report.'
                 }
-                Write-Host "Tests: $($counts.total) total, $($counts.passed) passed, $($counts.failed) failed"
+                $details.Add("Tests: $($counts.total) total, $($counts.passed) passed, $($counts.failed) failed")
                 $coverageFile = Join-Path $logRoot 'coverage.cobertura.xml'
                 if (-not (Test-Path $coverageFile)) { throw 'Missing coverage report.' }
                 [xml] $coverage = Get-Content $coverageFile -Raw
@@ -113,10 +209,10 @@ try {
                 $branchCoverage = if ($validBranches -gt 0) {
                     100.0 * [long] $coverageRoot.GetAttribute('branches-covered') / $validBranches
                 } else { $null }
-                Write-Host ("Line coverage: {0:F2}%" -f $lineCoverage)
-                if ($null -ne $branchCoverage) { Write-Host ("Branch coverage: {0:F2}%" -f $branchCoverage) }
-                else { Write-Host 'Branch coverage: not reported by collector.' }
-                Write-Host ("Required coverage: {0:F2}% lines, {1:F2}% branches" -f $MinimumLineCoverage, $MinimumBranchCoverage)
+                $details.Add(("Line coverage: {0:F2}%" -f $lineCoverage))
+                if ($null -ne $branchCoverage) { $details.Add(("Branch coverage: {0:F2}%" -f $branchCoverage)) }
+                else { $details.Add('Branch coverage: not reported by collector.') }
+                $details.Add(("Required coverage: {0:F2}% lines, {1:F2}% branches" -f $MinimumLineCoverage, $MinimumBranchCoverage))
                 if ($lineCoverage -lt $MinimumLineCoverage) { throw "Line coverage is below $MinimumLineCoverage%." }
                 if ($null -eq $branchCoverage -or $branchCoverage -lt $MinimumBranchCoverage) {
                     throw "Branch coverage is unavailable or below $MinimumBranchCoverage%."
@@ -127,16 +223,33 @@ try {
             }
             if ($code -ne 0) { throw "Exit code $code" }
             if ($step.Name -eq 'visual-regression') {
-                Write-Host "Visual report: $(Join-Path $logRoot 'visual-regression/index.html')"
+                $details.Add("Visual report: $(Join-Path $logRoot 'visual-regression/index.html')")
             }
-            Write-Host "[$index/$($steps.Count)] $($step.Name) + PASSED $($watch.Elapsed.ToString('hh\:mm\:ss'))"
-        } catch {
+        }
+        catch {
             $failed = $true
-            Write-Host "[$index/$($steps.Count)] $($step.Name) ! FAILED: $_"
+            $stepError = $_
+        }
+        finally {
+            $watch.Stop()
+            Stop-StepProgress $progress
+        }
+        $duration = $watch.Elapsed.ToString('hh\:mm\:ss')
+        $status = if ($failed) { 'FAILED' } else { 'PASSED' }
+        Write-StepResult $label $status $duration -ReplaceLine:($null -ne $progress)
+        foreach ($detail in $details) { Write-Host $detail }
+        if ($failed) {
+            Write-Host "Validation error: $stepError"
             if (Test-Path $log) { Get-Content $log | Out-Host }
         }
     }
-} finally { Pop-Location }
+}
+finally {
+    if ($null -ne $previousConsoleOutputEncoding) {
+        [Console]::OutputEncoding = $previousConsoleOutputEncoding
+    }
+    Pop-Location
+}
 if ($failed) { Write-Host 'Validation summary: FAILED'; exit 1 }
 Write-Host 'Validation summary: PASSED'
 exit 0
