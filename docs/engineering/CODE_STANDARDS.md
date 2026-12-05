@@ -6,6 +6,8 @@ Adapted from the InvoiceBuddy development branch: .NET 11, C# 15, centrally mana
 
 Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report and mandatory coverage gates (at least 95% lines and 90% branches), and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
 
+Interactive validation uses the shared repository convention of numbered stages, a live spinner and elapsed time, with coloured terminal results. Use `-NoProgress` for plain, non-animated output; redirected output and unsupported console hosts use plain output automatically. The Windows wrapper accepts `-NoProgress` for standalone WSL validation, and nested WSL execution uses plain output in the parent step log. Commands continue to run in the original runspace and retain their existing logs and exit-code checks.
+
 For intentional formatting cleanup use `pwsh ./scripts/Invoke-Validation.ps1 -SkipPull -ApplyFormat`, review the diff, then rerun the verification gate. Use `pwsh ./scripts/Invoke-CodeStyleAudit.ps1 -NoRestore` for read-only advisory findings.
 
 ## Rules
