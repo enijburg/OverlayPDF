@@ -3,13 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
-using Microsoft.Extensions.Options;
-using OverlayPDF.Application.ComposeDocuments;
-using OverlayPDF.Application.GenerateMarkdownPdf;
-using OverlayPDF.Application.StampExistingPdf;
-using OverlayPDF.Composition;
 using OverlayPDF.Diagnostics;
-using OverlayPDF.Markdown;
 using OverlayPDF.Utilities;
 
 namespace OverlayPDF.Cli;
@@ -114,15 +108,7 @@ internal static class CliApplication
 
             var request = CliRequest.Resolve(arguments, builder.Configuration);
             cancellationToken.ThrowIfCancellationRequested();
-            builder.Services.AddSingleton(Options.Create(request.Options));
-            builder.Services.AddSingleton<MermaidRenderer>();
-            builder.Services.AddSingleton<MarkdownProcessor>();
-            builder.Services.AddTransient<IMarkdownPdfRenderer, PdfGenerator>();
-            builder.Services.AddTransient<IExistingPdfRenderer, PdfMerger>();
-            builder.Services.AddTransient<GenerateMarkdownPdfHandler>();
-            builder.Services.AddTransient<StampExistingPdfHandler>();
-            builder.Services.AddTransient<ICompositionPdfRenderer, PdfDocumentComposer>();
-            builder.Services.AddTransient<ComposeDocumentsHandler>();
+            builder.Services.AddOverlayPdf(request.Options);
             builder.Services.AddTransient<PdfOverlayService>();
 
             using var host = builder.Build();
