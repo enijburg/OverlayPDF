@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>OverlayPDF.Library</PackageId>
+    <Description>Native .NET Markdown/PDF rendering, stationery, composition and template validation.</Description>
     <!-- Preserve the existing renderer namespaces when moving to the infrastructure assembly. -->
     <RootNamespace>OverlayPDF</RootNamespace>
   </PropertyGroup>
+  <Import Project="../LibraryPackaging.props" />
   <ItemGroup>
     <ProjectReference Include="../OverlayPDF.Application/OverlayPDF.Application.csproj" />
     <ProjectReference Include="../OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
@@ -11,6 +14,7 @@
     <PackageReference Include="itext.bouncy-castle-adapter" />
     <PackageReference Include="itext.pdfhtml" />
     <PackageReference Include="Microsoft.Extensions.DependencyModel" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
     <PackageReference Include="Markdig" />
   </ItemGroup>
 </Project>

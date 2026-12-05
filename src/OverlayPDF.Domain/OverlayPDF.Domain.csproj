@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>OverlayPDF.Domain</PackageId>
+    <Description>Immutable document, output and stationery values for OverlayPDF.</Description>
   </PropertyGroup>
+  <Import Project="../LibraryPackaging.props" />
 </Project>

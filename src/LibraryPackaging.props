@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Version Condition="'$(Version)' == ''">1.0.0-preview.1</Version>
+    <Authors>OverlayPDF contributors</Authors>
+    <PackageProjectUrl>https://github.com/enijburg/OverlayPDF</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/enijburg/OverlayPDF</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <PackageReadmeFile>PACKAGE_README.md</PackageReadmeFile>
+    <PackageTags>pdf;markdown;stationery;composition;dotnet</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../docs/library/PACKAGE_README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../docs/library/LICENSING.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
