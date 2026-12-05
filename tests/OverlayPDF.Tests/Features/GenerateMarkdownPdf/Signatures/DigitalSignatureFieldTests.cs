@@ -129,8 +129,8 @@ public sealed class DigitalSignatureFieldTests
 
             var signatures = new SignatureUtil(pdf);
             Assert.IsEmpty(signatures.GetSignatureNames());
-            Assert.AreSequenceEqual(nativeNames.Order(StringComparer.Ordinal).ToArray(),
-                signatures.GetBlankSignatureNames().Order(StringComparer.Ordinal).ToArray());
+            Assert.AreSequenceEqual<string>([.. nativeNames.Order(StringComparer.Ordinal)],
+                [.. signatures.GetBlankSignatureNames().Order(StringComparer.Ordinal)]);
             Assert.AreEqual(PdfAcroForm.SIGNATURE_EXIST, form.GetSignatureFlags());
             Assert.HasCount(3, pdf.GetPage(finalPage).GetAnnotations().OfType<PdfWidgetAnnotation>().ToArray());
             Assert.Contains("2026-12-05", PdfTextExtractor.GetTextFromPage(pdf.GetPage(finalPage)));
@@ -140,9 +140,9 @@ public sealed class DigitalSignatureFieldTests
             Assert.AreEqual("Approval", heading.GetAllChildren().Single().GetTitle());
             Assert.Contains("approval", pdf.GetCatalog().GetNameTree(PdfName.Dests).GetNames().Keys.Select(key => key.GetValue()));
             var linkPage = pdf.GetPage(numberedToc ? 2 : 1);
-            Assert.IsTrue(linkPage.GetAnnotations().OfType<PdfLinkAnnotation>().Any(link =>
-                PdfName.GoTo.Equals(link.GetAction()?.Get(PdfName.S)) &&
-                link.GetAction()?.GetAsString(PdfName.D)?.GetValue() == "approval"));
+            Assert.Contains("approval", linkPage.GetAnnotations().OfType<PdfLinkAnnotation>()
+                .Where(link => PdfName.GoTo.Equals(link.GetAction()?.Get(PdfName.S)))
+                .Select(link => link.GetAction()?.GetAsString(PdfName.D)?.GetValue()));
         }
         finally
         {

@@ -4,6 +4,7 @@ using iText.Bouncycastle.Crypto;
 using iText.Bouncycastle.X509;
 using iText.Forms;
 using iText.Forms.Fields;
+using iText.Kernel.Crypto;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Signatures;
@@ -79,8 +80,8 @@ public sealed class DigitalSignatureSigningCompatibilityTests
             using var signed = new PdfDocument(new PdfReader(signedPath));
             Assert.AreEqual(pageCount, signed.GetNumberOfPages());
             var signatures = new SignatureUtil(signed);
-            Assert.AreSequenceEqual<string>([reviewerField], signatures.GetSignatureNames().ToArray());
-            Assert.AreSequenceEqual<string>([directorField], signatures.GetBlankSignatureNames().ToArray());
+            Assert.AreSequenceEqual<string>([reviewerField], [.. signatures.GetSignatureNames()]);
+            Assert.AreSequenceEqual<string>([directorField], [.. signatures.GetBlankSignatureNames()]);
             Assert.IsTrue(signatures.SignatureCoversWholeDocument(reviewerField));
             var signature = signatures.ReadSignatureData(reviewerField);
             Assert.IsNotNull(signature);

@@ -54,7 +54,7 @@ public sealed class DigitalSignatureDirectiveTests
         if (native)
         {
             Assert.AreSequenceEqual<string>(["Approval_Reviewer_Signature", "Approval_Reviewer_DigitalSignature"],
-                result.DigitalSignatureFieldNames.ToArray());
+                [.. result.DigitalSignatureFieldNames]);
             Assert.Contains("width: 80%; height: 48pt", result.Text);
         }
         else
@@ -83,7 +83,7 @@ public sealed class DigitalSignatureDirectiveTests
         var result = CreateProcessor().Preprocess(markdown, CancellationToken.None);
 
         Assert.AreSequenceEqual<string>(["Approval_Reviewer_Signature_2", "Approval_Reviewer_Signature_3"],
-            result.DigitalSignatureFieldNames.ToArray());
+            [.. result.DigitalSignatureFieldNames]);
         Assert.Contains("name=\"Approval_Reviewer_Signature\"", result.Text);
         Assert.Contains("name=\"Approval_Reviewer_Signature_2\"", result.Text);
         Assert.Contains("name=\"Approval_Reviewer_Signature_3\"", result.Text);
@@ -103,7 +103,7 @@ public sealed class DigitalSignatureDirectiveTests
             """;
         var result = CreateProcessor().Preprocess(markdown, CancellationToken.None);
         Assert.AreSequenceEqual<string>(["Approval_1_Dr_Reviewer_Signature", "Approval_1_Dr_Reviewer_Signature_2"],
-            result.DigitalSignatureFieldNames.ToArray());
+            [.. result.DigitalSignatureFieldNames]);
     }
 
     [TestMethod]
