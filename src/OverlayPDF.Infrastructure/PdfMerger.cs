@@ -3,6 +3,7 @@ using iText.Signatures;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Application.StampExistingPdf;
+using OverlayPDF.Diagnostics;
 using OverlayPDF.Domain;
 using OverlayPDF.Utilities;
 
@@ -28,6 +29,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
 
     private void MergeCore(string textPdfPath, string outputPdfPath, string firstTemplatePath, string continuationTemplatePath, PageMargins margins, CancellationToken cancellationToken)
     {
+        using var stamp = PerformanceDiagnostics.StartPhase("pdf.stamp");
         using var firstTemplate = new PdfDocument(new PdfReader(firstTemplatePath));
         using var continuationTemplate = new PdfDocument(new PdfReader(continuationTemplatePath));
         using var reader = new PdfReader(textPdfPath);

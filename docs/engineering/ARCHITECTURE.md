@@ -80,6 +80,7 @@ tests/OverlayPDF.Tests/
   Domain/                   # Domain value invariants
   Cli/                      # Argument parsing, configuration and orchestration
     Logging/                # CLI diagnostics and console formatting
+    Diagnostics/            # Opt-in performance profile contract
   Shared/
     Application/            # Reusable recording rendering ports
     Logging/                # Structured log capture
@@ -101,6 +102,12 @@ The source and PNG limits are conservative fixed defaults (32 MiB and 40 million
 ## Visual regression boundary
 
 Visual comparisons are black-box CLI tests outside the production assemblies and the existing MSTest coverage suite. The standalone Python/Poppler harness under `scripts/visual-regression/` renders fixed synthetic fixtures against a pinned reference revision and the candidate on the same host. It retains per-page images and a machine-readable report. The optional validation step can also run inside the isolated WSL checkout, with reports copied back by the existing wrapper. The harness adds no production references, test project, or coverage exclusions. See [visual regression workflow](VISUAL_REGRESSION.md).
+
+## Performance diagnostic boundary
+
+`PerformanceDiagnostics` exposes the BCL `ActivitySource` named `OverlayPDF.Performance`. Fixed-name scopes in the CLI and Infrastructure describe argument/configuration processing, Markdown and PDF rendering, stationery, output validation and publication. Domain and Application remain independent of diagnostics. No new package, project or renderer-port dependency is introduced. Normal CLI execution installs no collector; the explicit environment flag `OVERLAYPDF_PROFILE=1` enables a process-local listener and one JSON report on stderr. The listener isolates the invocation by trace ID and records monotonic elapsed time, managed allocation deltas and GC counts. Optional output page-count tags contain only numeric metadata. No document paths or source text are included in the profile.
+
+The benchmark harness remains external to production. It uses Python standard-library tooling and the existing synthetic PDF fixture writer, separates uninstrumented and instrumented subprocess samples, validates output and profile records, and retains provenance and raw measurements. See [performance profiling workflow](PERFORMANCE.md).
 
 ## Validation
 

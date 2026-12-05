@@ -469,10 +469,23 @@ For a native Linux checkout, use `pwsh ./scripts/Invoke-Validation.ps1 -IncludeP
 pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
 # Optionally require stricter coverage than the mandatory floors:
 pwsh ./scripts/Invoke-Validation.ps1 -MinimumLineCoverage 96 -MinimumBranchCoverage 91
-pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
+pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5 -ProfileIterations 2
 ```
 
-Coverage includes all four production assemblies and excludes only SDK-generated regex implementation source files; authored code remains in scope. Validation fails if any production assembly is missing from the report. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+Coverage includes all four production assemblies and excludes only SDK-generated regex implementation source files; authored code remains in scope. Validation fails if any production assembly is missing from the report. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The performance harness requires Python 3.10+ and the .NET SDK (no Poppler or external profiler required). It publishes into an isolated artifact directory and runs fresh CLI processes for help/startup, standalone Markdown, branded Markdown, existing-PDF stamping and rich Markdown. Timing samples have profiling disabled; separate opt-in profiling samples report phase durations, process-wide managed allocations, GC collection counts and validated output page counts. Section counts are requested fixture sizes; observed pages and derived throughput are reported separately.
+
+```powershell
+# Quick end-to-end smoke measurement across all profiles
+pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1 -Iterations 1 -ProfileIterations 1
+
+# Repeatable baseline with a larger timing sample
+pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 20 -ProfileIterations 3
+
+# Profile only, for investigation of a selected workload
+pwsh ./scripts/Measure-Performance.ps1 -Profiles Markdown,Stationery -SectionCounts 100 -Mode Profile
+```
+
+Reports include JSON, CSV, raw profiles, logs, fixture hashes and revision/SDK information under `artifacts/performance`. Use `-Baseline PATH` with matching settings and host metadata to compare a previous successful report. The optional profiler is enabled only with `OVERLAYPDF_PROFILE=1`; it writes a single JSON record to stderr after the command completes. Inclusive phase allocations are not additive or peak memory measurements. No machine-dependent performance threshold is enforced. See [performance profiling workflow](docs/engineering/PERFORMANCE.md).
 
 ## Roadmap
 
@@ -484,8 +497,8 @@ Completed milestones and planned engineering work:
 | Cooperative cancellation | Complete ([PR #12](https://github.com/enijburg/OverlayPDF/pull/12)) |
 | Pinned-reference visual regression | Complete ([PR #13](https://github.com/enijburg/OverlayPDF/pull/13)) |
 | Rendering robustness | Complete ([PR #14](https://github.com/enijburg/OverlayPDF/pull/14)) |
-| Performance profiling and repeatable throughput benchmarks | Planned |
-| Allocation and peak memory benchmarks | Planned |
+| Performance profiling and repeatable throughput benchmarks | Implemented; host baseline measurement pending |
+| Allocation and peak memory benchmarks | Managed allocation profiling implemented; peak/native memory measurement planned |
 | Native AOT compatibility investigation | Planned |
 
 Performance optimization must preserve the existing structural tests, visual reference contract and mandatory coverage floors. Native AOT is an investigation, not a supported deployment mode.
@@ -496,6 +509,7 @@ Performance optimization must preserve the existing structural tests, visual ref
 - [Coding standards](docs/engineering/CODE_STANDARDS.md)
 - [Rendering robustness](docs/engineering/RENDERING_ROBUSTNESS.md)
 - [Visual regression workflow](docs/engineering/VISUAL_REGRESSION.md)
+- [Performance profiling workflow](docs/engineering/PERFORMANCE.md)
 - [Repository instructions](AGENTS.md)
 
 ---
