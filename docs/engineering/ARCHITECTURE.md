@@ -35,13 +35,15 @@ The Markdown handler chooses standalone rendering or a complete stationery pair.
 
 - DocumentPath: nonempty normalized absolute path; no filesystem access.
 - DocumentInput: normalized path plus supported Markdown or PDF input kind.
-- PdfOutput: normalized PDF destination.
+- PdfOutput: normalized PDF destination and immutable overwrite policy (replace on successful publication or require a new destination).
 - TemplateName: rejects unsafe filename suffixes.
 - StationeryTemplates: a complete first-page and continuation-page pair; a partial pair cannot be constructed.
 - PageMargins: six immutable nonnegative, finite margins with content-area validation.
 - PageGeometry: finite crop origin, positive dimensions, orthogonal rotation, visible width and one-point geometry matching.
 
 Configuration binding continues to use the existing PdfOverlayOptions DTO and existing JSON keys. Before rendering, options validate into immutable PageMargins. The iText page geometry adapter maps PDF page metadata to the domain geometry value. File existence, actual PDF validation, resource retrieval, atomic publication and source/output collision checks remain at the appropriate I/O boundary. Paths represent lexical locations, not verified filesystem identities.
+
+The CLI owns explicit configuration-file selection, argument parsing, template discovery and input/output path resolution. The template catalog lists configured names without opening stationery or input files and shares default-name selection with rendering. An explicit JSON configuration replaces the default configuration sources; relative configuration-owned paths are resolved before constructing the request. Both application slices carry the same `PdfOutput` value to their rendering ports. Infrastructure enforces the overwrite policy when publishing the final staged PDF, not on internal temporary files. Legacy direct renderer calls retain replace-on-success behavior.
 
 ## Cooperative cancellation
 

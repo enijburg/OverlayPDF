@@ -42,6 +42,18 @@ public sealed class DocumentValueTests
     }
 
     [TestMethod]
+    public void Output_OverwritePolicy_IsPartOfDestinationValue()
+    {
+        var defaultOutput = PdfOutput.Create("output.pdf");
+        var protectedOutput = PdfOutput.Create("output.pdf", overwriteExisting: false);
+
+        Assert.IsTrue(defaultOutput.OverwriteExisting);
+        Assert.IsFalse(protectedOutput.OverwriteExisting);
+        Assert.AreEqual(defaultOutput.Path, protectedOutput.Path);
+        Assert.AreNotEqual(defaultOutput, protectedOutput);
+    }
+
+    [TestMethod]
     public void Output_NonPdfExtension_IsRejected()
     {
         Assert.ThrowsExactly<ArgumentException>(() => PdfOutput.Create("output.md"));

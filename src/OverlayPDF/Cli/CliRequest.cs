@@ -12,16 +12,7 @@ internal sealed record CliRequest(
     internal static CliRequest Resolve(CliArguments arguments, IConfiguration configuration)
     {
         var root = configuration.GetSection(nameof(PdfOverlayOptions));
-        var templateName = arguments.NoTemplate ? "no_template" : arguments.TemplateName;
-        if (!arguments.NoTemplate && templateName is null)
-        {
-            templateName = configuration["DefaultTemplate"];
-            if (string.IsNullOrWhiteSpace(templateName))
-            {
-                templateName = root.GetChildren()
-                    .FirstOrDefault(section => !section.Key.Equals("no_template", StringComparison.OrdinalIgnoreCase))?.Key;
-            }
-        }
+        var templateName = arguments.NoTemplate ? "no_template" : arguments.TemplateName ?? CliTemplateCatalog.DefaultName(configuration);
 
         if (string.IsNullOrWhiteSpace(templateName))
             throw new InvalidOperationException("No stationery template is configured.");
@@ -55,6 +46,8 @@ internal sealed record CliRequest(
         else
             options.Validate();
 
+        ResolveExplicitConfigurationPaths(arguments, options);
+
         StationeryTemplates? stationery = null;
         if (!arguments.NoTemplate)
         {
@@ -74,6 +67,26 @@ internal sealed record CliRequest(
         var suffix = arguments.NoTemplate ? "no-template" : name.Value.ToLowerInvariant();
         var directory = Path.GetDirectoryName(arguments.Input.Path.Value) ?? Directory.GetCurrentDirectory();
         var output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(arguments.Input.Path.Value)}_{suffix}.pdf");
-        return new(arguments.Input, PdfOutput.Create(output), options, stationery);
+        var destination = arguments.ExplicitOutput ?? PdfOutput.Create(output, arguments.OverwriteExisting);
+        if (arguments.ConfigurationFile is { } configFile &&
+            destination.Path.Value.Equals(configFile.Value, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidOperationException("The output PDF cannot overwrite the configuration file.");
+
+        return new(arguments.Input, destination, options, stationery);
+    }
+
+    private static void ResolveExplicitConfigurationPaths(CliArguments arguments, PdfOverlayOptions options)
+    {
+        if (arguments.ConfigurationFile is not { } configFile)
+            return;
+
+        var directory = Path.GetDirectoryName(configFile.Value)
+            ?? throw new InvalidOperationException("The configuration file has no parent directory.");
+        if (!string.IsNullOrWhiteSpace(options.TemplateDirectory))
+            options.TemplateDirectory = Path.GetFullPath(options.TemplateDirectory, directory);
+        if (!string.IsNullOrWhiteSpace(options.FontsDirectory))
+            options.FontsDirectory = Path.GetFullPath(options.FontsDirectory, directory);
+        if (arguments.NoTemplate && options.MarkdownLayout.StylesheetPath is { } stylesheet)
+            options.MarkdownLayout.StylesheetPath = Path.GetFullPath(stylesheet, directory);
     }
 }

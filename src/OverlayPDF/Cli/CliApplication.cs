@@ -23,7 +23,21 @@ internal static class CliApplication
 
         if (args is ["--help" or "-h"])
         {
-            Console.WriteLine("Usage: OverlayPDF [--template NAME | --no-template] INPUT.md|INPUT.pdf");
+            Console.WriteLine("""
+                Usage: OverlayPDF [--template NAME | --no-template] [--output FILE.pdf] [--config FILE.json]
+                                  [--overwrite | --no-overwrite] INPUT.md|INPUT.pdf
+                       OverlayPDF --list-templates [--config FILE.json]
+
+                Options:
+                  -t, --template NAME     Select a named stationery template.
+                      --no-template        Render standalone Markdown.
+                  -o, --output FILE.pdf   Choose the destination PDF (default: beside the input).
+                  -c, --config FILE.json  Use an explicit JSON configuration instead of appsettings.json.
+                      --overwrite          Replace an existing output after successful rendering (default).
+                      --no-overwrite       Fail if the destination already exists.
+                      --list-templates     List configured stationery names and the default selection.
+                  -h, --help               Show usage.
+                """);
             return CliExitCode.Success;
         }
 
@@ -38,7 +52,7 @@ internal static class CliApplication
             return CliExitCode.InvalidArguments;
         }
 
-        if (!File.Exists(arguments.Input.Path.Value))
+        if (!arguments.ListTemplates && !File.Exists(arguments.Input.Path.Value))
         {
             Console.Error.WriteLine($"Input file not found: {arguments.Input.Path.Value}");
             return CliExitCode.InputUnavailable;
@@ -53,14 +67,27 @@ internal static class CliApplication
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
             {
                 Args = [],
-                ContentRootPath = AppContext.BaseDirectory
+                ContentRootPath = AppContext.BaseDirectory,
+                DisableDefaults = arguments.ConfigurationFile is not null
             });
+            if (arguments.ConfigurationFile is { } configFile)
+            {
+                builder.Configuration.AddJsonFile(configFile.Value, optional: false, reloadOnChange: false);
+                builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+            }
             if (configurationOverrides is not null)
                 builder.Configuration.AddConfiguration(configurationOverrides);
 
             builder.Logging.ClearProviders();
             builder.Logging.AddConsole(options => options.FormatterName = "custom");
             builder.Logging.AddConsoleFormatter<CustomConsoleFormatter, ConsoleFormatterOptions>();
+
+            if (arguments.ListTemplates)
+            {
+                using var catalogHost = builder.Build();
+                CliTemplateCatalog.Write(builder.Configuration, Console.Out, cancellationToken);
+                return CliExitCode.Success;
+            }
 
             var request = CliRequest.Resolve(arguments, builder.Configuration);
             cancellationToken.ThrowIfCancellationRequested();
@@ -83,7 +110,7 @@ internal static class CliApplication
         {
             return CliExitCode.Cancelled;
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or FormatException or InvalidDataException)
         {
             Console.Error.WriteLine($"Invalid configuration: {ex.Message}");
             return CliExitCode.InvalidConfiguration;
