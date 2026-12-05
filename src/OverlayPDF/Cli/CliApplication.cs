@@ -30,6 +30,7 @@ internal static class CliApplication
                                   [--overwrite | --no-overwrite] INPUT.md|INPUT.pdf
                        OverlayPDF --compose --output FILE.pdf [--template NAME | --no-template] INPUT INPUT [INPUT ...]
                        OverlayPDF --list-templates [--config FILE.json]
+                       OverlayPDF --validate-templates [--config FILE.json] [--template NAME | --no-template]
 
                 Options:
                   -t, --template NAME     Select a named stationery template.
@@ -48,6 +49,7 @@ internal static class CliApplication
                       --no-xmp             Do not request a new XMP packet; retain existing XMP.
                       --property NAME=VALUE  Set a custom document property (repeatable).
                       --list-templates     List configured stationery names and the default selection.
+                      --validate-templates Validate template configuration and assets without rendering an input.
                   -h, --help               Show usage.
                 """);
             return CliExitCode.Success;
@@ -64,7 +66,7 @@ internal static class CliApplication
             return CliExitCode.InvalidArguments;
         }
 
-        if (!arguments.ListTemplates)
+        if (!arguments.ListTemplates && !arguments.ValidateTemplates)
         {
             foreach (var input in arguments.CompositionInputs ?? [arguments.Input])
             {
@@ -106,6 +108,9 @@ internal static class CliApplication
                 CliTemplateCatalog.Write(builder.Configuration, Console.Out, cancellationToken);
                 return CliExitCode.Success;
             }
+
+            if (arguments.ValidateTemplates)
+                return CliTemplateValidation.Run(arguments, builder.Configuration, Console.Out, Console.Error, cancellationToken);
 
             var request = CliRequest.Resolve(arguments, builder.Configuration);
             cancellationToken.ThrowIfCancellationRequested();

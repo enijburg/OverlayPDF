@@ -1,0 +1,46 @@
+{
+  "$schema": "../../src/OverlayPDF/overlaypdf.schema.json",
+  "DefaultTemplate": "example",
+  "PdfOverlayOptions": {
+    "no_template": {
+      "DefaultFontFamily": "Helvetica",
+      "FirstPageTopMarginPoints": 24,
+      "FirstPageBottomMarginPoints": 24,
+      "ContinuationTopMarginPoints": 24,
+      "ContinuationBottomMarginPoints": 24,
+      "LeftMarginPoints": 54,
+      "RightMarginPoints": 54
+    },
+    "example": {
+      "TemplateDirectory": ".",
+      "FirstPageTemplate": "first-page.pdf",
+      "ContinuationPageTemplate": "continuation-page.pdf",
+      "DefaultFontFamily": "Helvetica",
+      "FirstPageTopMarginPoints": 100,
+      "FirstPageBottomMarginPoints": 54,
+      "ContinuationTopMarginPoints": 84,
+      "ContinuationBottomMarginPoints": 54,
+      "LeftMarginPoints": 54,
+      "RightMarginPoints": 54,
+      "AddPageNumbers": true,
+      "NumberFirstPage": true,
+      "PageNumberAlignment": "Right",
+      "PageNumberFormat": "Page {page} of {total}",
+      "MarkdownLayout": {
+        "StylesheetPath": "layout.css",
+        "NumberHeadings": true,
+        "Structure": {
+          "GenerateTableOfContents": true,
+          "TocPlacement": "AfterFirstHeading",
+          "TocPageNumbers": true,
+          "EnableCrossReferences": true
+        }
+      },
+      "Metadata": {
+        "Title": "Example branded report",
+        "Author": "Engineering",
+        "WriteXmp": true
+      }
+    }
+  }
+}

@@ -11,7 +11,8 @@ internal sealed record CliArguments(
     DocumentPath? ConfigurationFile = null,
     bool ListTemplates = false,
     IReadOnlyList<DocumentInput>? CompositionInputs = null,
-    CliMetadataOverrides? MetadataOverrides = null)
+    CliMetadataOverrides? MetadataOverrides = null,
+    bool ValidateTemplates = false)
 {
     internal DocumentInput Input => Document ?? throw new InvalidOperationException("This command has no input document.");
 
@@ -24,6 +25,7 @@ internal sealed record CliArguments(
         bool? overwrite = null;
         var noTemplate = false;
         var listTemplates = false;
+        var validateTemplates = false;
         var compose = false;
         CliMetadataOverrides metadata = new();
         var positionalOnly = false;
@@ -89,6 +91,11 @@ internal sealed record CliArguments(
                     case "--compose" when separator < 0:
                         compose = true;
                         break;
+                    case "--validate-templates" when separator < 0:
+                        if (validateTemplates)
+                            throw new ArgumentException("Specify --validate-templates only once.");
+                        validateTemplates = true;
+                        break;
                     case "--list-templates" when separator < 0:
                         listTemplates = true;
                         break;
@@ -109,9 +116,19 @@ internal sealed record CliArguments(
         var configurationFile = config is null ? null : DocumentPath.Create(config);
         if (listTemplates)
         {
-            if (inputs.Count != 0 || template is not null || noTemplate || output is not null || overwrite.HasValue || compose || metadata.IsSpecified)
+            if (inputs.Count != 0 || template is not null || noTemplate || output is not null || overwrite.HasValue || compose || metadata.IsSpecified || validateTemplates)
                 throw new ArgumentException("--list-templates may only be combined with --config.");
             return new(null, null, false, ConfigurationFile: configurationFile, ListTemplates: true);
+        }
+
+        if (validateTemplates)
+        {
+            if (inputs.Count != 0 || output is not null || overwrite.HasValue || compose || metadata.IsSpecified)
+                throw new ArgumentException("--validate-templates accepts only --config and an optional --template or --no-template selection.");
+            if (template is not null && noTemplate)
+                throw new ArgumentException("--template and --no-template cannot be combined.");
+
+            return new(null, template, noTemplate, ConfigurationFile: configurationFile, ValidateTemplates: true);
         }
 
         if (inputs.Count == 0 || inputs.Any(string.IsNullOrWhiteSpace))

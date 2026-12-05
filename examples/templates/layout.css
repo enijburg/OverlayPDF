@@ -1,0 +1,4 @@
+/* Trusted configuration-owned style overrides. */
+h1, h2 { color: #17365d; }
+table { border-collapse: collapse; }
+blockquote { border-left: 3px solid #3478ba; padding-left: 10px; }

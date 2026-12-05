@@ -1,0 +1,49 @@
+{
+  "$schema": "../../src/OverlayPDF/overlaypdf.schema.json",
+  "PdfOverlayOptions": {
+    "no_template": {
+      "DefaultFontFamily": "Helvetica",
+      "FirstPageTopMarginPoints": 54,
+      "FirstPageBottomMarginPoints": 54,
+      "ContinuationTopMarginPoints": 54,
+      "ContinuationBottomMarginPoints": 54,
+      "LeftMarginPoints": 54,
+      "RightMarginPoints": 54,
+      "AddPageNumbers": true,
+      "NumberFirstPage": true,
+      "PageNumberFormat": "Page {page} of {total}",
+      "MarkdownLayout": {
+        "PageFormat": "A4",
+        "BodyColor": "#25364a",
+        "Heading1": {
+          "FontSizePoints": 24,
+          "Color": "#17365d",
+          "MarginBottomPixels": 12
+        },
+        "Heading2": {
+          "FontSizePoints": 16,
+          "Color": "#17365d",
+          "MarginTopPixels": 20
+        },
+        "NumberHeadings": true,
+        "StripeTableRows": true,
+        "TableEvenRowColor": "#f2f5f8",
+        "StylesheetPath": "layout.css",
+        "Structure": {
+          "GenerateTableOfContents": true,
+          "TocPlacement": "AfterFirstHeading",
+          "TocPageNumbers": true,
+          "EnableCrossReferences": true
+        }
+      },
+      "Metadata": {
+        "Title": "Example report",
+        "Author": "Engineering",
+        "WriteXmp": true,
+        "CustomProperties": {
+          "ProjectCode": "DEMO"
+        }
+      }
+    }
+  }
+}
