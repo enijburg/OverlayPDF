@@ -34,6 +34,8 @@ internal sealed record CliRequest(
             DefaultFontFamily = "sans-serif"
         };
         section.Bind(options);
+        if (arguments.MetadataOverrides is { } metadata)
+            options.Metadata = metadata.Apply(options.Metadata);
 
         if (arguments.NoTemplate)
         {
