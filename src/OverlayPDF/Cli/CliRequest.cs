@@ -50,12 +50,11 @@ internal sealed record CliRequest(
             options.ContinuationPageTemplate = string.Empty;
         }
 
-        options.Validate();
         if (arguments.NoTemplate)
-        {
-            var geometry = options.MarkdownLayout.ResolveStandaloneGeometry();
-            _ = options.ValidateForPage(geometry.Width, geometry.Height);
-        }
+            options.ValidateStandalone();
+        else
+            options.Validate();
+
         StationeryTemplates? stationery = null;
         if (!arguments.NoTemplate)
         {

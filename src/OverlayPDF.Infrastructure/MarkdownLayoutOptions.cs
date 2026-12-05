@@ -157,9 +157,9 @@ public sealed record MarkdownLayoutOptions
             throw new InvalidOperationException($"{name} must be finite and non-negative.");
     }
 
-    internal static void ValidateColor(string value, string name)
+    internal static void ValidateColor(string? value, string name)
     {
-        if (value.Length is not (4 or 7) || value[0] != '#' || !value.Skip(1).All(Uri.IsHexDigit))
+        if (value is null || value.Length is not (4 or 7) || value[0] != '#' || !value.Skip(1).All(Uri.IsHexDigit))
             throw new InvalidOperationException($"{name} must be a three- or six-digit hexadecimal CSS colour.");
     }
 

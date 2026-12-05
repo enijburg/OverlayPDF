@@ -35,6 +35,12 @@ internal sealed class PdfPageRenderer(PdfDocument document, PdfOverlayOptions op
             _ => (geometry.VisibleWidth - textWidth) / 2
         };
 
+        // Reject footer placement outside the visible page.
+        var visibleHeight = geometry.Rotation is 90 or 270 ? geometry.Width : geometry.Height;
+        if (x < 0 || x + textWidth > geometry.VisibleWidth ||
+            options.PageNumberBottomOffsetPoints >= visibleHeight)
+            throw new InvalidDataException($"Page {pageNumber} has no usable page-number area.");
+
         // Isolate decoration from the graphics state of pre-existing page content.
         var canvas = new PdfCanvas(page, wrapOldContent: true);
         canvas.SaveState();

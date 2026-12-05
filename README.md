@@ -398,7 +398,7 @@ Per-template `MarkdownLayout` settings override the legacy defaults. For example
 - Margins remain the existing per-template point settings. Font sizes are points, heading spacing and table padding/borders are CSS pixels. Colours are three- or six-digit hexadecimal values. Omitted background colours retain the translucent defaults.
 - `Heading1`–`Heading3` override existing styles; optional `Heading4`–`Heading6` use the heading style settings `FontSizePoints`, `Color`, `MarginTopPixels`, and `MarginBottomPixels`. Numbering applies to top-level Markdown headings and their bookmarks, without changing existing anchor IDs; skipped levels have zero components (e.g. 1.0.1).
 - Tables support `TableHeaderBorderColor`, `TableHeaderBorderWidthPixels`, `TableCellBorderColor`, `TableCellBorderWidthPixels`, header/alternate-row colours, and opt-in alternating row classes. Code supports `CodeFontFamily`, `CodeFontSizePoints`, `CodeBackgroundColor`, `CodeBorderColor`, and `CodeBorderWidthPixels`.
-- Optional `StylesheetPath` loads trusted, bounded local CSS after built-in styles. Relative paths resolve against the configured template directory, or executable directory without stationery. CSS resource URLs remain relative to the Markdown source directory and subject to the existing resource-retrieval policy. Keep page geometry and margins in the typed settings; custom CSS is subject to pdfHTML capabilities and may override built-in styles. Missing or invalid stylesheets fail rendering rather than replacing an existing PDF.
+- Optional `StylesheetPath` loads trusted, bounded local CSS after built-in styles. Relative paths resolve against the configured template directory, or executable directory without stationery. CSS resource URLs remain relative to the Markdown source directory and subject to the existing resource-retrieval policy. Keep page geometry and margins in the typed settings; custom CSS is subject to pdfHTML capabilities and may override built-in styles. Missing, invalidly encoded or HTML-style-element-containing stylesheets fail rendering rather than replacing an existing PDF. Unsupported CSS syntax or properties may be ignored by pdfHTML.
 - Page-number formatting applies to all renderer paths and continues to use document-scoped Helvetica. The first page is excluded unless explicitly enabled; `{total}` always means the physical page count.
 
 Default styling applied to Markdown-generated PDFs:
@@ -456,14 +456,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #17](https://github.com/enijburg/OverlayPDF/pull/17), commit [a874b5c](https://github.com/enijburg/OverlayPDF/commit/a874b5c92ff6eba051069afbe609666572424464), merged into main on 2026-12-05 as `ad6744f`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #18](https://github.com/enijburg/OverlayPDF/pull/18), commit [51d8006](https://github.com/enijburg/OverlayPDF/commit/51d8006578f1de632543cac4fef27053c000e8ca), merged into main on 2026-12-05 as `c138c06`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 345/345 | 345/345 | All |
+| Tests passed | 364/364 | 364/364 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 95.96% | 95.96% | 95% |
-| Branch coverage | 92.77% | 92.77% | 90% |
+| Line coverage | 96.01% | 96.01% | 95% |
+| Branch coverage | 92.78% | 92.78% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |

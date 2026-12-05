@@ -47,6 +47,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath, firstTemplatePath, continuationTemplatePath);
+        EnsureStylesheetIsNotDestination(outputPdfPath);
         AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath, cancellationToken), cancellationToken);
     }
 
@@ -124,6 +125,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath);
+        EnsureStylesheetIsNotDestination(outputPdfPath);
         AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), cancellationToken);
     }
 
@@ -303,13 +305,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         AppendHeadingStyle(additionalStyles, 5, layout.Heading5);
         AppendHeadingStyle(additionalStyles, 6, layout.Heading6);
 
-        if (layout.StylesheetPath is { } stylesheet)
+        if (ResolveStylesheetPath() is { } stylesheet)
         {
-            var directory = string.IsNullOrEmpty(_overlayOptions.TemplateDirectory)
-                ? AppContext.BaseDirectory
-                : _overlayOptions.TemplateDirectory;
             // This path is selected by trusted template configuration, not by Markdown input.
-            var css = MarkdownSourceReader.Read(Path.GetFullPath(stylesheet, Path.GetFullPath(directory)), cancellationToken);
+            var css = MarkdownSourceReader.Read(stylesheet, cancellationToken);
             if (css.Contains("</style", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("A custom stylesheet must contain CSS, not HTML style elements.");
             additionalStyles.Append(css);
@@ -473,6 +472,22 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                 LogPageNumbersAdded(totalPages - firstNumberedPage + 1);
             }
         }, cancellationToken);
+    }
+
+    private string? ResolveStylesheetPath()
+    {
+        if (_overlayOptions.MarkdownLayout.StylesheetPath is not { } stylesheet)
+            return null;
+        var directory = string.IsNullOrEmpty(_overlayOptions.TemplateDirectory)
+            ? AppContext.BaseDirectory
+            : _overlayOptions.TemplateDirectory;
+        return Path.GetFullPath(stylesheet, Path.GetFullPath(directory));
+    }
+
+    private void EnsureStylesheetIsNotDestination(string outputPdfPath)
+    {
+        if (ResolveStylesheetPath() is { } stylesheet)
+            AtomicPdfOutput.EnsureDistinct(outputPdfPath, stylesheet);
     }
 
     private static void AppendHeadingStyle(StringBuilder css, int level, MarkdownHeadingStyle? style)

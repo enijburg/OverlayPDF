@@ -66,6 +66,14 @@ public record PdfOverlayOptions
     /// <summary>Validates configured rendering settings before use.</summary>
     public void Validate() => _ = ValidateLayout();
 
+    /// <summary>Validates rendering settings and content margins for standalone Markdown geometry.</summary>
+    public void ValidateStandalone()
+    {
+        var margins = ValidateLayout();
+        var geometry = MarkdownLayout.ResolveStandaloneGeometry();
+        margins.ValidateForPage(geometry.Width, geometry.Height);
+    }
+
     internal PageMargins ValidateLayout()
     {
         var margins = PageMargins.Create(FirstPageTopMarginPoints, FirstPageBottomMarginPoints,
@@ -82,6 +90,8 @@ public record PdfOverlayOptions
         MarkdownLayoutOptions.ValidateNonNegative(PageNumberBottomOffsetPoints, nameof(PageNumberBottomOffsetPoints));
         if (PageNumberStart < 1)
             throw new InvalidOperationException("PageNumberStart must be positive.");
+        if (string.IsNullOrEmpty(PageNumberFormat))
+            throw new InvalidOperationException("PageNumberFormat must not be empty.");
         var literalFormat = PageNumberFormat.Replace("{page}", string.Empty, StringComparison.Ordinal)
             .Replace("{total}", string.Empty, StringComparison.Ordinal);
         if (PageNumberFormat.Length > 128 || !PageNumberFormat.Contains("{page}", StringComparison.Ordinal) ||
