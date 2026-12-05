@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Text;
 using iText.Html2pdf;
 using iText.Kernel.Geom;
@@ -168,6 +170,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var document = Markdig.Markdown.Parse(markdown, pipeline);
         ApplyLayoutToMarkdown(document, _overlayOptions.MarkdownLayout, cancellationToken);
         var headings = ExtractHeadings(document, cancellationToken);
+        var toc = MarkdownDocumentStructure.Apply(document, headings, _overlayOptions.MarkdownLayout.Structure, cancellationToken);
         var html = document.ToHtml(pipeline);
         toHtml?.Stop();
         cancellationToken.ThrowIfCancellationRequested();
@@ -321,9 +324,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             additionalStyles.Append(css);
         }
 
-        html = additionalStyles.Length == 0
-            ? style + html
-            : style + "<style>" + additionalStyles.ToString() + "</style>" + html;
+        var htmlPrefix = additionalStyles.Length == 0
+            ? style
+            : style + "<style>" + additionalStyles.ToString() + "</style>";
+        var htmlSuffix = string.Empty;
 
         // iText pdfHTML only creates named destinations (required for bookmarks and
         // internal TOC links) for headings that are referenced by at least one
@@ -340,14 +344,45 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             foreach (var (_, _, id) in headings)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                sb.Append($"<a href=\"#{id}\"></a>");
+                sb.Append($"<a href=\"#{WebUtility.HtmlEncode(id)}\"></a>");
             }
             sb.Append("</div>");
-            html += sb.ToString();
+            htmlSuffix = sb.ToString();
         }
 
         prepareHtml?.Stop();
+        ConvertHtmlToPdf(htmlPrefix + html + htmlSuffix, markdownPath, outputPdfPath, pageSize,
+            hasSignatureBlocks, prepare, cancellationToken);
 
+        if (toc is { IncludesPageNumbers: true })
+        {
+            // Re-render the same parsed document with resolved numbers. Re-read the actual
+            // destinations after each pass; never publish stale numbers if layout reflows.
+            MarkdownTableOfContents.StabilizePageNumbers(
+                () => toc.ReadPageNumbers(outputPdfPath, _overlayOptions.PageNumberStart, cancellationToken),
+                numbers =>
+                {
+                    using var numberedPrepare = PerformanceDiagnostics.StartPhase("pdf.prepare");
+                    using var numberedHtml = PerformanceDiagnostics.StartPhase("pdf.prepare-html");
+                    toc.Update(numbers, cancellationToken);
+                    var numbered = htmlPrefix + document.ToHtml(pipeline) + htmlSuffix;
+                    numberedHtml?.Stop();
+                    ConvertHtmlToPdf(numbered, markdownPath, outputPdfPath, pageSize, hasSignatureBlocks,
+                        numberedPrepare, cancellationToken);
+                }, cancellationToken);
+        }
+
+        // Post-process only the final content PDF, preserving fields, destinations and annotations.
+        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
+            PostProcessPdf(outputPdfPath, headings, cancellationToken);
+
+        return headings;
+    }
+
+    private void ConvertHtmlToPdf(string html, string markdownPath, string outputPdfPath, PageSize pageSize,
+        bool hasSignatureBlocks, Activity? prepare, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         // Convert HTML to PDF using iText pdfHTML
         using var createDocument = PerformanceDiagnostics.StartPhase("pdf.create-document");
         using var writer = new PdfWriter(outputPdfPath);
@@ -431,13 +466,6 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         resourceRetriever.ThrowIfDenied();
         convert?.Stop();
         // pdf is now closed by HtmlConverter — named destinations exist in the file.
-
-        // Post-process: reopen the generated PDF to add bookmarks and/or page numbers.
-        // Both operations share a single stamping pass to avoid extra file I/O.
-        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
-            PostProcessPdf(outputPdfPath, headings, cancellationToken);
-
-        return headings;
     }
 
     /// <summary>
@@ -553,7 +581,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         return ExtractHeadings(Markdig.Markdown.Parse(markdown, pipeline), CancellationToken.None);
     }
 
-    private static List<(int Level, string Text, string Id)> ExtractHeadings(MarkdownDocument document, CancellationToken cancellationToken)
+    internal static List<(int Level, string Text, string Id)> ExtractHeadings(MarkdownDocument document, CancellationToken cancellationToken)
     {
         List<(int Level, string Text, string Id)> headings = [];
 
