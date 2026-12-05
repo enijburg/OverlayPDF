@@ -8,7 +8,7 @@ From a clean committed checkout with the .NET SDK in global.json and PowerShell 
 ./scripts/Build-LibraryPackages.ps1 -Version 1.0.0-preview.1 -OutputDirectory artifacts/packages/preview
 ```
 
-The output must be new or empty. The script creates three aligned .NET 11 packages and their portable PDB symbol packages:
+The default version is read from the repository's `Version.props`; an explicit `-Version` overrides it for the entire local package set. The output must be new or empty. The script creates three aligned .NET 11 packages and their portable PDB symbol packages:
 
 | NuGet package | Assembly | Responsibility |
 | --- | --- | --- |
