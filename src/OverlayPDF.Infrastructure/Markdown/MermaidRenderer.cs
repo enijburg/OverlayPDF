@@ -34,6 +34,7 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 LogNativeFlowchartFailed(ex);
+                cancellationToken.ThrowIfCancellationRequested();
                 return FallbackHtml(mermaidDefinition);
             }
         }
@@ -42,6 +43,7 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
         if (kind == MermaidKind.Unsupported)
         {
             LogUnsupportedDiagram();
+            cancellationToken.ThrowIfCancellationRequested();
             return FallbackHtml(mermaidDefinition);
         }
 
@@ -61,6 +63,7 @@ public partial class MermaidRenderer(ILogger<MermaidRenderer> logger)
         catch (InvalidDataException ex)
         {
             LogInvalidDiagram(kind, ex.Message);
+            cancellationToken.ThrowIfCancellationRequested();
             return FallbackHtml(mermaidDefinition);
         }
     }

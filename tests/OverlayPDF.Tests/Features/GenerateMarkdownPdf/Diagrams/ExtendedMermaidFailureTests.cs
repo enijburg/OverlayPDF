@@ -148,6 +148,22 @@ public sealed class ExtendedMermaidFailureTests
     }
 
     [TestMethod]
+    [DataRow("pie\n\"Slice\": 1")]
+    [DataRow("sequenceDiagram\nA->>+B: Activation")]
+    public void Render_CancelDuringWarning_ThrowsInsteadOfReturningFallback(string definition)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var logger = new RecordingLogger<MermaidRenderer>(true, _ => cancellation.Cancel());
+        var renderer = new MermaidRenderer(logger);
+
+        var exception = Assert.ThrowsExactly<OperationCanceledException>(() =>
+            renderer.RenderToSvg(definition, new(), cancellation.Token));
+
+        Assert.AreEqual(cancellation.Token, exception.CancellationToken);
+        Assert.HasCount(1, logger.Entries);
+    }
+
+    [TestMethod]
     public void Validate_ExtendedOptions_RejectInvalidDimensionsFontAndColours()
     {
         MermaidDiagramOptions defaults = new();
