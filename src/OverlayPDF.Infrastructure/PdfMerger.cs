@@ -54,7 +54,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
             margins.ContinuationTop > 0 || margins.ContinuationBottom > 0)
             LogExistingPdfContentPreserved();
 
-        PdfPageRenderer? pageNumbers = _overlayOptions.AddPageNumbers ? new(document) : null;
+        PdfPageRenderer? pageNumbers = _overlayOptions.AddPageNumbers ? new(document, _overlayOptions) : null;
         using var decorate = PerformanceDiagnostics.StartPhase("pdf.decorate-pages");
         for (var i = 1; i <= pageCount; i++)
         {
@@ -65,7 +65,7 @@ public partial class PdfMerger(ILogger<PdfMerger> logger, IOptions<PdfOverlayOpt
 
             background.Apply(page, i, _overlayOptions.ExistingPdfTemplateFit);
 
-            if (i > 1 && pageNumbers is not null)
+            if ((i > 1 || _overlayOptions.NumberFirstPage) && pageNumbers is not null)
             {
                 if (margins.Left + margins.Right >= geometry.VisibleWidth)
                     throw new InvalidDataException($"Page {i} has no usable page-number area.");

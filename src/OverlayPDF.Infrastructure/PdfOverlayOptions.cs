@@ -36,11 +36,29 @@ public record PdfOverlayOptions
     /// <summary>Default CSS font-family to use when rendering HTML (e.g. "Poppins, sans-serif").</summary>
     public required string DefaultFontFamily { get; set; }
 
-    /// <summary>When true, a page number is printed at the bottom of every page except the first.</summary>
+    /// <summary>When true, page numbers are printed at the bottom of pages, normally excluding the first.</summary>
     public bool AddPageNumbers { get; set; } = false;
 
     /// <summary>Controls the horizontal alignment of the page number (Left, Center, Right). Default is Center.</summary>
     public PageNumberAlignment PageNumberAlignment { get; set; } = PageNumberAlignment.Center;
+
+    /// <summary>Layout for Markdown generation; existing PDFs retain their content and geometry.</summary>
+    public MarkdownLayoutOptions MarkdownLayout { get; set; } = new();
+
+    /// <summary>Include the first page when page numbering is enabled.</summary>
+    public bool NumberFirstPage { get; set; }
+
+    /// <summary>Logical number of the first physical page.</summary>
+    public int PageNumberStart { get; set; } = 1;
+
+    /// <summary>Printable ASCII format with {page} and optional {total} tokens.</summary>
+    public string PageNumberFormat { get; set; } = "{page}";
+
+    /// <summary>Page number font size in PDF points.</summary>
+    public float PageNumberFontSizePoints { get; set; } = 9f;
+
+    /// <summary>Page number baseline measured from the visible bottom edge in points.</summary>
+    public float PageNumberBottomOffsetPoints { get; set; } = Utilities.PdfPageRenderer.PageNumberY;
 
     /// <summary>Controls how stationery is fitted to the existing PDF page without changing its content geometry.</summary>
     public ExistingPdfTemplateFit ExistingPdfTemplateFit { get; set; } = ExistingPdfTemplateFit.RequireMatchingPageGeometry;
@@ -58,6 +76,17 @@ public record PdfOverlayOptions
             throw new InvalidOperationException("Unknown page-number alignment.");
         if (!Enum.IsDefined(ExistingPdfTemplateFit))
             throw new InvalidOperationException("Unknown existing PDF template-fit policy.");
+
+        MarkdownLayout.Validate();
+        MarkdownLayoutOptions.ValidatePositive(PageNumberFontSizePoints, nameof(PageNumberFontSizePoints));
+        MarkdownLayoutOptions.ValidateNonNegative(PageNumberBottomOffsetPoints, nameof(PageNumberBottomOffsetPoints));
+        if (PageNumberStart < 1)
+            throw new InvalidOperationException("PageNumberStart must be positive.");
+        var literalFormat = PageNumberFormat.Replace("{page}", string.Empty, StringComparison.Ordinal)
+            .Replace("{total}", string.Empty, StringComparison.Ordinal);
+        if (PageNumberFormat.Length > 128 || !PageNumberFormat.Contains("{page}", StringComparison.Ordinal) ||
+            literalFormat.Any(character => character is < ' ' or > '~' or '{' or '}'))
+            throw new InvalidOperationException("PageNumberFormat must contain {page}, optional {total}, and printable ASCII text.");
 
         return margins;
     }

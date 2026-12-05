@@ -7,7 +7,7 @@ using iText.Kernel.Pdf.Canvas;
 namespace OverlayPDF.Utilities;
 
 /// <summary>Draws page numbers in visible crop-box coordinates, reusing one font within the owning PDF.</summary>
-internal sealed class PdfPageRenderer(PdfDocument document)
+internal sealed class PdfPageRenderer(PdfDocument document, PdfOverlayOptions options)
 {
     internal const float PageNumberY = 18f;
 
@@ -17,13 +17,16 @@ internal sealed class PdfPageRenderer(PdfDocument document)
         PageNumberAlignment alignment = PageNumberAlignment.Center,
         float leftMargin = 60f, float rightMargin = 60f)
     {
-        const float fontSize = 9f;
+        var fontSize = options.PageNumberFontSizePoints;
         var page = document.GetPage(pageNumber);
         var geometry = PdfPageGeometry.FromPage(page);
         // PdfFont becomes bound to the output document when first written to its resources.
         // Never cache this object across documents. Defer creation until a page is numbered.
         var font = _pageNumberFont ??= PdfFontFactory.CreateFont(StandardFonts.HELVETICA);
-        var text = pageNumber.ToString(CultureInfo.InvariantCulture);
+        var logicalNumber = (long)options.PageNumberStart + pageNumber - 1;
+        var text = options.PageNumberFormat
+            .Replace("{page}", logicalNumber.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{total}", document.GetNumberOfPages().ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         var textWidth = font.GetWidth(text, fontSize);
         var x = alignment switch
         {
@@ -54,7 +57,7 @@ internal sealed class PdfPageRenderer(PdfDocument document)
         canvas.BeginMarkedContent(PdfName.Artifact);
         canvas.BeginText()
             .SetFontAndSize(font, fontSize)
-            .MoveText(x, PageNumberY)
+            .MoveText(x, options.PageNumberBottomOffsetPoints)
             .ShowText(text)
             .EndText();
         canvas.EndMarkedContent();

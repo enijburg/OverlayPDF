@@ -51,6 +51,11 @@ internal sealed record CliRequest(
         }
 
         options.Validate();
+        if (arguments.NoTemplate)
+        {
+            var geometry = options.MarkdownLayout.ResolveStandaloneGeometry();
+            _ = options.ValidateForPage(geometry.Width, geometry.Height);
+        }
         StationeryTemplates? stationery = null;
         if (!arguments.NoTemplate)
         {
