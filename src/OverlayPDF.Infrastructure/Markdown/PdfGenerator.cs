@@ -76,6 +76,8 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             if (totalPages < 1)
                 throw new InvalidDataException("The generated content PDF has no pages.");
 
+            PdfPageRenderer? pageNumbers = _overlayOptions.AddPageNumbers ? new(document) : null;
+            using var decorate = PerformanceDiagnostics.StartPhase("pdf.decorate-pages");
             for (var i = 1; i <= totalPages; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -83,11 +85,12 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                 var background = i == 1 ? firstBackground : continuationBackground;
                 background.Apply(page, i, ExistingPdfTemplateFit.RequireMatchingPageGeometry);
 
-                if (i > 1 && _overlayOptions.AddPageNumbers)
-                    PdfPageRenderer.AddPageNumber(page, i, _overlayOptions.PageNumberAlignment,
+                if (i > 1 && pageNumbers is not null)
+                    pageNumbers.AddPageNumber(i, _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints, _overlayOptions.RightMarginPoints);
             }
 
+            decorate?.Stop();
             AddOutlines(document, headings, cancellationToken);
             LogOutputOutlinesAdded(headings.Count);
         }
@@ -410,15 +413,18 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             if (_overlayOptions.AddPageNumbers)
             {
                 var totalPages = doc.GetNumberOfPages();
+                PdfPageRenderer pageNumbers = new(doc);
+                using var decorate = PerformanceDiagnostics.StartPhase("pdf.decorate-pages");
                 for (var i = 2; i <= totalPages; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    PdfPageRenderer.AddPageNumber(doc.GetPage(i), i,
+                    pageNumbers.AddPageNumber(i,
                         _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints,
                         _overlayOptions.RightMarginPoints);
                 }
 
+                decorate?.Stop();
                 LogPageNumbersAdded(totalPages - 1);
             }
         }, cancellationToken);

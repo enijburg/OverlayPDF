@@ -3,6 +3,7 @@ using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
 using Microsoft.Extensions.Options;
 using OverlayPDF.Markdown;
+using OverlayPDF.Tests.Shared.Pdf;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests.Features.GenerateMarkdownPdf.PageNumbers;
@@ -245,6 +246,43 @@ public sealed class PdfPageNumberTests
         finally
         {
             Cleanup(markdownPath, outputPdfPath);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void GenerateMarkdown_MultipleDocuments_ReuseOnePageNumberFontPerDocument(bool withStationery)
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-page-number-font-");
+        try
+        {
+            const int pageCount = 12;
+            var markdownPath = Path.Combine(directory.FullName, "source.md");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            File.WriteAllText(markdownPath, string.Join("\n\n----\n\n",
+                Enumerable.Repeat("# Section\n\nBody text.", pageCount)));
+            PdfTestFixtures.CreatePdf(template, PageSize.A4);
+            var generator = CreatePdfGenerator(addPageNumbers: true);
+
+            // Reuse the generator, not the document-bound font, across independent outputs.
+            for (var run = 1; run <= 2; run++)
+            {
+                var output = Path.Combine(directory.FullName, $"output-{run}.pdf");
+                if (withStationery)
+                    generator.GeneratePdfFromMarkdownWithTemplates(markdownPath, output, template, template);
+                else
+                    generator.GeneratePdfFromMarkdown(markdownPath, output, PageSize.A4);
+
+                using var document = new PdfDocument(new PdfReader(output));
+                Assert.AreEqual(pageCount, document.GetNumberOfPages());
+                AssertPageNumbers(document);
+                PdfPageNumberAssertions.AssertSharedFont(document);
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
         }
     }
 

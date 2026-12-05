@@ -9,6 +9,7 @@ using iText.Kernel.Pdf.Canvas.Parser;
 using iText.Kernel.Pdf.Navigation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using OverlayPDF.Tests.Shared.Pdf;
 using Path = System.IO.Path;
 
 namespace OverlayPDF.Tests.Features.StampExistingPdf;
@@ -143,6 +144,46 @@ public sealed class PdfMergerTests
             Assert.AreEqual(rotation, result.GetPage(2).GetRotation());
             Assert.IsEmpty(PdfTextExtractor.GetTextFromPage(result.GetPage(1)).Trim());
             Assert.AreEqual("2", PdfTextExtractor.GetTextFromPage(result.GetPage(2)).Trim());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(90)]
+    [DataRow(180)]
+    [DataRow(270)]
+    public void Merge_MultipleDocuments_ReuseOnePageNumberFontPerDocument(int rotation)
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-stamp-font-");
+        try
+        {
+            const int pageCount = 12;
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            PdfTestFixtures.CreatePdf(input, PageSize.A4, pageCount, rotation);
+            PdfTestFixtures.CreatePdf(template, PageSize.A4, rotation: rotation);
+            var original = File.ReadAllBytes(input);
+            var merger = CreateMerger(addPageNumbers: true);
+
+            for (var run = 1; run <= 2; run++)
+            {
+                var output = Path.Combine(directory.FullName, $"output-{run}.pdf");
+                merger.MergePdfsWithTwoTemplates(input, output, template, template);
+
+                using var document = new PdfDocument(new PdfReader(output));
+                Assert.AreEqual(pageCount, document.GetNumberOfPages());
+                Assert.IsEmpty(PdfTextExtractor.GetTextFromPage(document.GetPage(1)).Trim());
+                for (var i = 1; i <= pageCount; i++)
+                    Assert.AreEqual(rotation, document.GetPage(i).GetRotation());
+
+                PdfPageNumberAssertions.AssertSharedFont(document);
+            }
+
+            Assert.AreSequenceEqual(original, File.ReadAllBytes(input));
         }
         finally
         {

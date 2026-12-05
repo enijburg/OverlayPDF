@@ -106,6 +106,14 @@ public sealed class CliPerformanceProfileTests
             Assert.Contains("output.atomic", names);
             Assert.Contains("output.validate", names);
             Assert.Contains("output.publish", names);
+            var decoration = phases.Single(phase => phase.GetProperty("name").GetString() == "pdf.decorate-pages");
+            var decorationParent = phases.Single(phase => phase.GetProperty("id").GetString() == decoration.GetProperty("parentId").GetString());
+            Assert.AreEqual(scenario switch
+            {
+                "standalone" => "output.atomic",
+                "templated" => "pdf.stationery",
+                _ => "pdf.stamp"
+            }, decorationParent.GetProperty("name").GetString());
             if (scenario == "stamp")
             {
                 Assert.Contains("pdf.stamp", names);
