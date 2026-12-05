@@ -60,7 +60,7 @@ It also generates standalone or branded PDFs from Markdown, with **timeline diag
 | **Markdown → PDF** | Render `.md` files as styled standalone or branded PDFs |
 | **Document Structure** | Generate heading bookmarks and internal destinations; retain existing PDF annotations and forms when stamping |
 | **Timeline Diagrams** | Gantt-style timelines with sections, tasks, milestones, and durations |
-| **Signature Blocks** | Independently fillable AcroForm text fields generated from Markdown tables, with deterministic unique names |
+| **Signature Blocks** | Independently fillable AcroForm text fields and explicitly requested unsigned native signature fields generated from Markdown tables, with deterministic unique names |
 | **Mermaid Flowcharts** | Native SVG rendering of flowcharts — no external tools required |
 | **Page Numbering** | Configurable alignment (Left / Center / Right) on continuation pages |
 | **Multiple Templates** | Define named template configurations in `appsettings.json` |
@@ -333,8 +333,40 @@ Create fillable signature forms using fenced code blocks with the `signatures` l
   - **Remaining columns** — one per signatory (column headers become labels).
 - Empty cells (or cells containing only `...` / whitespace) become **fillable AcroForm fields**.
 - Pre-filled values remain as static text.
-- These are fillable PDF text fields, not cryptographic digital signatures. Repeated generated field names are given deterministic suffixes so separate fields remain independently editable.
+- The original `signatures` fence creates fillable PDF text fields, not cryptographic digital signatures. Repeated generated field names are given deterministic suffixes so separate fields remain independently editable.
 - Separate multiple signature sections with `---`.
+
+For certificate-signing workflows, use the same table syntax in a separate `digital-signatures` fence:
+
+~~~~markdown
+```digital-signatures
+## Approval
+
+| Field | Reviewer | Director |
+| --- | --- | --- |
+| Name | ... | ... |
+| Signature | ... | ... |
+| Date | ... | ... |
+```
+~~~~
+
+Blank or placeholder cells on rows named exactly `Signature` or `Digital Signature` (case-insensitive) become unsigned native PDF signature fields. Other blank cells remain text fields. Filled values remain static text. Malformed digital-signatures tables and data rows with a different column count from the header are rejected; use leading and trailing pipes to represent empty cells. The original `signatures` fence is unchanged, so both modes can coexist in one document.
+
+Customize the unsigned widgets inside the selected template's `MarkdownLayout` section:
+
+```json
+{
+  "DigitalSignatures": {
+    "WidthPercent": 98,
+    "HeightPoints": 75,
+    "BorderWidthPoints": 1,
+    "BorderColor": "#777777",
+    "BackgroundColor": "#F8F8F8"
+  }
+}
+```
+
+Defaults are shown except `BackgroundColor`, which is transparent when omitted. Width is relative to the available table cell; final widget geometry follows the actual PDF layout. Border width zero hides the border. Native field names use the existing naming convention with dots replaced by underscores and the same per-document uniqueness registry. Signing takes place in an external signing application after PDF generation and stationery application. OverlayPDF creates unsigned fields only and does not provide certificate handling, signing or signature verification. See [digital signature fields](docs/DIGITAL_SIGNATURES.md).
 
 ### Mermaid Flowcharts
 
@@ -381,7 +413,7 @@ Unicode characters are retained in the Markdown source, including supplementary-
 
 Markdown source files are limited to 32 MiB before decoding. UTF-8 (with or without BOM), UTF-16 LE/BE with BOM, and UTF-32 LE/BE with BOM are supported. Invalid encoded text is rejected instead of silently substituting replacement characters. The byte limit is not a bound on total renderer memory or PDF output size.
 
-Custom `signatures`, `timeline` and `mermaid` directives are interpreted only in complete, top-level fenced blocks with a matching language identifier and no extra arguments. Backtick and tilde fences are supported. Other fences and literal code examples remain unchanged except for line-ending normalization. Signature field names retain their existing naming convention; repeated generated names receive deterministic suffixes (`_2`, `_3`, …) to keep fields independently fillable.
+Custom `signatures`, `digital-signatures`, `timeline` and `mermaid` directives are interpreted only in complete, top-level fenced blocks with a matching language identifier and no extra arguments. Backtick and tilde fences are supported. Other fences and literal code examples remain unchanged except for line-ending normalization. Signature field names retain their existing naming convention; repeated generated names receive deterministic suffixes (`_2`, `_3`, …) to keep fields independently fillable.
 
 ### External resources
 
@@ -534,14 +566,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #20](https://github.com/enijburg/OverlayPDF/pull/20), commit [f35b4f0](https://github.com/enijburg/OverlayPDF/commit/f35b4f098ea9eda09d28d057231573abc89ca896), merged into main on 2026-12-05 as `2bf6097`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #21](https://github.com/enijburg/OverlayPDF/pull/21), commit [4c6fb40](https://github.com/enijburg/OverlayPDF/commit/4c6fb40e2cf5ee73503bc6fb8768dfac6aaadd0d), merged into main on 2026-12-05 as `112f231`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 411/411 | 411/411 | All |
+| Tests passed | 446/446 | 446/446 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.51% | 96.51% | 95% |
-| Branch coverage | 92.73% | 92.66% | 90% |
+| Line coverage | 96.77% | 96.77% | 95% |
+| Branch coverage | 93.29% | 93.22% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -625,7 +657,8 @@ Completed milestones and planned engineering work:
 | Standard-font program reuse | Complete ([PR #18](https://github.com/enijburg/OverlayPDF/pull/18)); 364 tests and 8 visual comparisons passed, 96.01% line and 92.78% branch coverage. About 4 MiB less cumulative managed allocation per Markdown conversion; latency impact inconclusive. |
 | Document layout configuration and validation progress | Complete ([PR #19](https://github.com/enijburg/OverlayPDF/pull/19)); 387 tests passed on Windows and WSL, with successful visual regression |
 | CLI usability | Complete ([PR #20](https://github.com/enijburg/OverlayPDF/pull/20)); 411 tests passed on Windows and WSL, with successful visual regression |
-| Document structure | Implemented on feature branch; validation pending |
+| Document structure | Complete ([PR #21](https://github.com/enijburg/OverlayPDF/pull/21)); 446 tests passed on Windows and WSL, with successful visual regression |
+| Native digital signature fields | Implemented on feature branch; validation pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

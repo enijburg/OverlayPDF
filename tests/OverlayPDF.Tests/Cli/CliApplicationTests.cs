@@ -1,3 +1,5 @@
+using iText.Forms;
+using iText.Forms.Fields;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
@@ -166,6 +168,46 @@ public sealed class CliApplicationTests
             Assert.Contains("See 1.2 Conclusion.", text);
             Assert.IsLessThan(text.IndexOf("Section index", StringComparison.Ordinal), text.IndexOf("1 Cover", StringComparison.Ordinal));
             Assert.IsLessThan(text.IndexOf("1.1 Introduction", StringComparison.Ordinal), text.IndexOf("Section index", StringComparison.Ordinal));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Run_DigitalSignatureOptions_BindAndCreateUnsignedField()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-cli-signature-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "document.md");
+            File.WriteAllText(input, "```digital-signatures\n| Field | Reviewer |\n| --- | --- |\n| Signature | ... |\n```");
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PdfOverlayOptions:no_template:MarkdownLayout:DigitalSignatures:WidthPercent"] = "80",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:DigitalSignatures:HeightPoints"] = "50",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:DigitalSignatures:BorderWidthPoints"] = "2",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:DigitalSignatures:BorderColor"] = "#123456",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:DigitalSignatures:BackgroundColor"] = "#eeeeee"
+            }).Build();
+
+            var request = CliRequest.Resolve(CliArguments.Parse(["--no-template", input]), configuration);
+            var digital = request.Options.MarkdownLayout.DigitalSignatures;
+            Assert.AreEqual(80f, digital.WidthPercent);
+            Assert.AreEqual(50f, digital.HeightPoints);
+            Assert.AreEqual(2f, digital.BorderWidthPoints);
+            Assert.AreEqual("#123456", digital.BorderColor);
+            Assert.AreEqual("#eeeeee", digital.BackgroundColor);
+
+            Assert.AreEqual(CliExitCode.Success, CliApplication.Run(["--no-template", input], configuration));
+            using var document = new PdfDocument(new PdfReader(request.Output.Path.Value));
+            var form = PdfAcroForm.GetAcroForm(document, false);
+            Assert.IsNotNull(form);
+            var field = form.GetField("Unknown_Reviewer_Signature");
+            Assert.IsExactInstanceOfType<PdfSignatureFormField>(field);
+            Assert.IsFalse(field.GetPdfObject().ContainsKey(PdfName.V));
+            Assert.AreEqual(2f, field.GetWidgets().Single().GetBorderStyle().GetAsNumber(PdfName.W).FloatValue());
         }
         finally
         {

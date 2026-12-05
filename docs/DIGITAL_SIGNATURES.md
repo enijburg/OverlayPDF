@@ -1,183 +1,65 @@
-# Implementing Cryptographic Digital Signatures
+# Digital signature fields
 
-## Current Implementation
+OverlayPDF supports two distinct field types in Markdown-generated PDFs:
 
-The current `SignatureFieldTagWorker` creates **text input form fields** that can be filled with typed text (e.g., "John Doe"). These are suitable for:
-- Simple signature workflows where users type their name
-- Print-and-sign scenarios
-- Internal documents that don't require legal digital signatures
+| Fence | Blank signature cells | Other blank cells |
+| --- | --- | --- |
+| `signatures` | Editable text fields (`/FT /Tx`) | Editable text fields |
+| `digital-signatures` | Unsigned native signature fields (`/FT /Sig`) on exact Signature or Digital Signature rows | Editable text fields |
 
-## Enabling Cryptographic Digital Signatures
+Use the original `signatures` fence for typing names or print-and-sign workflows. Use `digital-signatures` for documents intended for an external certificate-signing application. The two forms may coexist. Neither creates a cryptographic signature during generation.
 
-To implement true cryptographic digital signatures with certificates, you would need to:
+## Authoring
 
-### 1. Post-Process the PDF After Generation
+~~~~markdown
+```digital-signatures
+## Approval
 
-After generating the PDF with signature fields, convert them to digital signature fields:
+| Field | Manager | Director |
+| --- | --- | --- |
+| Name | ... | ... |
+| Signature | ... | ... |
+| Date | ... | ... |
+```
+~~~~
 
-```csharp
-using iText.Forms;
-using iText.Forms.Fields;
-using iText.Kernel.Pdf;
-using iText.Signatures;
+Only a complete top-level fence with no arguments is recognized. Row labels are case-insensitive after removing bold Markdown markers; blank cells and the legacy ellipsis placeholders become form fields. Prefilled values remain static text. Malformed digital-signatures tables and data rows with a different column count from the header are rejected rather than silently dropping requested cells. Use explicit leading and trailing pipes for empty cells. Native fields use the same document-wide field-name registry as text fields, with dots replaced by underscores to keep native names flat. Repeated names receive deterministic suffixes. Arbitrary HTML form fields are not selected by a substring match.
 
-public void ConvertToDigitalSignatureFields(string inputPdf, string outputPdf)
+## Configuration
+
+Inside the selected template's `MarkdownLayout`:
+
+```json
 {
-    using var reader = new PdfReader(inputPdf);
-    using var writer = new PdfWriter(outputPdf);
-    using var pdfDoc = new PdfDocument(reader, writer);
-    
-    var form = PdfAcroForm.GetAcroForm(pdfDoc, false);
-    if (form == null) return;
-    
-    var fields = form.GetAllFormFields();
-    foreach (var fieldEntry in fields)
-    {
-        var fieldName = fieldEntry.Key;
-        var field = fieldEntry.Value;
-        
-        // Convert fields with "Signature" in the name to signature fields
-        if (fieldName.Contains("Signature", StringComparison.OrdinalIgnoreCase))
-        {
-            // Remove the old text field
-            form.RemoveField(fieldName);
-            
-            // Create a new signature field
-            var signatureField = new PdfSignatureFormField(pdfDoc);
-            signatureField.SetFieldName(fieldName);
-            
-            // Get the widget annotation from the original field
-            var widgets = field.GetWidgets();
-            if (widgets != null && widgets.Count > 0)
-            {
-                var widget = widgets[0];
-                var rect = widget.GetRectangle().ToRectangle();
-                var newWidget = new PdfWidgetAnnotation(rect);
-                
-                signatureField.AddKid(newWidget);
-                newWidget.SetPage(widget.GetPage());
-            }
-            
-            // Add the signature field back to the form
-            form.AddField(signatureField);
-        }
-    }
+  "DigitalSignatures": {
+    "WidthPercent": 98,
+    "HeightPoints": 75,
+    "BorderWidthPoints": 1,
+    "BorderColor": "#777777"
+  }
 }
 ```
 
-### 2. Sign the PDF with a Digital Certificate
+All settings are optional. Width is a percentage of the available table cell; height and border are PDF points. `BackgroundColor` may be a three- or six-digit hexadecimal RGB colour; omit it for transparency. Border width zero disables the border. Actual dimensions follow pdfHTML's table layout. The border must fit the actual widget rectangle; invalid geometry fails rendering.
 
-Once you have proper signature fields, sign them with a certificate:
+## Rendering and publication
 
-```csharp
-using iText.Kernel.Pdf;
-using iText.Signatures;
-using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Pkcs;
-using System.Security.Cryptography.X509Certificates;
+The Markdown preprocessor records the exact native field names while generating temporary text-input layout placeholders. The finalizer reopens only the final content PDF and replaces each recorded empty, single-widget text field with an iText `SignatureFormFieldBuilder` field at the same page and rectangle. A blank form XObject gives the unsigned widget its configured border and optional background. The AcroForm signature-exists flag is set; no signature value, signature dictionary, certificate, or private key is created.
 
-public void SignPdf(string inputPdf, string outputPdf, string certificatePath, 
-    string password, string fieldName)
-{
-    // Load the certificate
-    using var certStream = new FileStream(certificatePath, FileMode.Open, FileAccess.Read);
-    var pkcs12 = new Pkcs12Store(certStream, password.ToCharArray());
-    
-    string alias = null;
-    foreach (string a in pkcs12.Aliases)
-    {
-        if (pkcs12.IsKeyEntry(a))
-        {
-            alias = a;
-            break;
-        }
-    }
-    
-    var pk = pkcs12.GetKey(alias).Key;
-    var chain = pkcs12.GetCertificateChain(alias);
-    var cert = chain[0].Certificate;
-    
-    // Create the signer
-    using var reader = new PdfReader(inputPdf);
-    using var writer = new FileStream(outputPdf, FileMode.Create);
-    
-    var signer = new PdfSigner(reader, writer, new StampingProperties());
-    
-    // Create the signature appearance
-    var appearance = signer.GetSignatureAppearance()
-        .SetReason("Document Approval")
-        .SetLocation("Office")
-        .SetSignatureCreator("PDF Generator");
-    
-    signer.SetFieldName(fieldName);
-    
-    // Create external signature and sign
-    IExternalSignature pks = new PrivateKeySignature(pk, DigestAlgorithms.SHA256);
-    signer.SignDetached(pks, chain, null, null, null, 0, PdfSigner.CryptoStandard.CMS);
-}
-```
+The finalizer runs after numbered-TOC pagination stabilizes, in the existing standalone finalization or stationery stamping pass. It preserves other text fields, internal links, named destinations, page geometry and bookmarks. Missing, populated, ambiguous or invalid placeholders cause rendering failure instead of silently publishing a document without the requested field. Cancellation and errors retain the previous destination under the existing atomic publication contract.
 
-### 3. Modify SignatureFieldTagWorker for Native Support
+## Signing workflow
 
-For native cryptographic signature field creation during HTML-to-PDF conversion, you would need to:
+1. Generate the PDF with all content, stationery, page numbers and signature fields finalized.
+2. Open the PDF in an external application that supports certificate-based signing of existing AcroForm signature fields.
+3. Select the intended unsigned field and complete signing with that application's certificate and trust workflow.
+4. Verify the resulting signatures using the signing application or a dedicated verifier.
 
-1. Implement a custom renderer that creates `PdfSignatureFormField` instead of text fields
-2. Handle the complexity of iText's rendering pipeline
-3. Deal with timing issues (signature fields need the document structure to be complete)
+An unsigned signature field is not a digital signature, and its presence says nothing about identity, certificate trust, signature validity or legal qualification. Browser PDF viewers vary in support for certificate signing. The chosen signing application and certificate workflow must be validated separately. OverlayPDF intentionally does not store certificates, perform signing or verify signatures. Its existing stamping path rejects signed or certified PDFs; apply all stationery before signing.
 
-This approach is complex and not recommended for HTML-to-PDF workflows. The post-processing approach (option 1) is cleaner and more maintainable.
+## Implementation and tests
 
-## Recommended Workflow
+The production code uses the existing iText dependency. Feature tests inspect the serialized field type, absent signature value, unique names, widget page/geometry/appearance, mixed text fields, and preservation of navigation and publication semantics. A test-only signing round trip uses an ephemeral in-memory self-signed certificate to verify that an existing generated field can be signed while retaining the other fields and widget geometry. This verifies cryptographic integrity, not certificate trust or compatibility with every external viewer. External signing compatibility should be confirmed with the intended signing application.
 
-1. **Generate PDF** with current implementation (creates text input fields)
-2. **Convert to signature fields** using the post-processing script above
-3. **Sign the PDF** programmatically with certificates, or
-4. **Distribute to users** who can sign using PDF readers (Adobe Acrobat, etc.)
-
-## Testing Digital Signatures
-
-For testing cryptographic signatures, you would need:
-
-```csharp
-[Fact]
-public void SignatureField_CanBeDigitallySigned()
-{
-    // 1. Generate PDF with signature fields
-    var pdfPath = GeneratePdfWithSignatureFields();
-    
-    // 2. Convert to digital signature fields
-    var convertedPath = ConvertToDigitalSignatureFields(pdfPath);
-    
-    // 3. Sign with certificate
-    var signedPath = SignWithCertificate(convertedPath, "test.pfx", "password");
-    
-    // 4. Verify signature
-    using var pdfDoc = new PdfDocument(new PdfReader(signedPath));
-    var form = PdfAcroForm.GetAcroForm(pdfDoc, false);
-    var signatureField = form.GetField("Signature_Field");
-    
-    Assert.NotNull(signatureField);
-    Assert.True(signatureField is PdfSignatureFormField);
-    
-    // Verify the signature is valid
-    var sigUtil = new SignatureUtil(pdfDoc);
-    var names = sigUtil.GetSignatureNames();
-    Assert.Contains("Signature_Field", names);
-    Assert.True(sigUtil.SignatureCoversWholeDocument("Signature_Field"));
-}
-```
-
-## Additional Resources
-
-- [iText Digital Signatures Documentation](https://kb.itextpdf.com/itext/digital-signatures)
-- [PDF Digital Signature Standards](https://www.adobe.com/devnet-docs/acrobatetk/tools/DigSig/index.html)
-- [BouncyCastle Cryptography](https://www.bouncycastle.org/csharp/)
-
-##Conclusion
-
-The current implementation provides a foundation for signature workflows. For cryptographic digital signatures:
-- Use post-processing to convert text fields to signature fields
-- Implement signing with certificates using iText's `PdfSigner` API
-- Consider workflow requirements (who signs, when, verification needs)
-
-Native cryptographic signature field creation during HTML-to-PDF conversion is possible but adds significant complexity. The post-processing approach is recommended for most use cases.
+- [iText digital signatures documentation](https://kb.itextpdf.com/itext/digital-signatures)
+- [Adobe digital signatures documentation](https://www.adobe.com/devnet-docs/acrobatetk/tools/DigSig/index.html)
