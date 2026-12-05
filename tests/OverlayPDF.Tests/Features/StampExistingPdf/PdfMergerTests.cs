@@ -69,6 +69,77 @@ public sealed class PdfMergerTests
     }
 
     [TestMethod]
+    public void Merge_ConfiguredPageNumbers_PreservesSourceGeometry()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-stamp-layout-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            PdfTestFixtures.CreatePdf(input, PageSize.LETTER, 2);
+            PdfTestFixtures.CreatePdf(template, PageSize.LETTER);
+            var original = File.ReadAllBytes(input);
+            var options = PdfTestFixtures.CreateOptions() with
+            {
+                MarkdownLayout = new() { PageFormat = MarkdownPageFormat.A3, Landscape = true },
+                AddPageNumbers = true,
+                NumberFirstPage = true,
+                PageNumberStart = 5,
+                PageNumberFormat = "Page {page}"
+            };
+
+            PdfMerger merger = new(NullLogger<PdfMerger>.Instance, Options.Create(options));
+            merger.MergePdfsWithTwoTemplates(input, output, template, template);
+
+            Assert.AreSequenceEqual(original, File.ReadAllBytes(input));
+            using var result = new PdfDocument(new PdfReader(output));
+            Assert.AreEqual(2, result.GetNumberOfPages());
+            Assert.AreEqual(PageSize.LETTER.GetWidth(), result.GetPage(1).GetPageSize().GetWidth());
+            Assert.AreEqual(PageSize.LETTER.GetHeight(), result.GetPage(1).GetPageSize().GetHeight());
+            Assert.Contains("Page 5", PdfTextExtractor.GetTextFromPage(result.GetPage(1)));
+            Assert.Contains("Page 6", PdfTextExtractor.GetTextFromPage(result.GetPage(2)));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Merge_PageNumberCannotFit_PreservesDestination(bool excessiveOffset)
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-stamp-footer-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.pdf");
+            var template = Path.Combine(directory.FullName, "template.pdf");
+            var output = Path.Combine(directory.FullName, "output.pdf");
+            PdfTestFixtures.CreatePdf(input, PageSize.A4);
+            PdfTestFixtures.CreatePdf(template, PageSize.A4);
+            File.WriteAllText(output, "previous destination");
+            var options = PdfTestFixtures.CreateOptions() with
+            {
+                AddPageNumbers = true,
+                NumberFirstPage = true,
+                PageNumberFormat = "Page {page}",
+                PageNumberFontSizePoints = excessiveOffset ? 9f : 1000f,
+                PageNumberBottomOffsetPoints = excessiveOffset ? 900f : 18f
+            };
+
+            PdfMerger merger = new(NullLogger<PdfMerger>.Instance, Options.Create(options));
+            Assert.ThrowsExactly<InvalidDataException>(() => merger.MergePdfsWithTwoTemplates(input, output, template, template));
+            Assert.AreEqual("previous destination", File.ReadAllText(output));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void Merge_MismatchedTemplate_RejectsAndPreservesDestination()
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-merge-");

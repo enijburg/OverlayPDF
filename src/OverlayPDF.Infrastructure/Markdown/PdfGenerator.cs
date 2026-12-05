@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using iText.Html2pdf;
 using iText.Kernel.Geom;
@@ -6,6 +7,7 @@ using iText.Kernel.Pdf.Navigation;
 using iText.Layout.Font;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Extensions.Tables;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -26,8 +28,12 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 {
     private readonly PdfOverlayOptions _overlayOptions = options.Value;
 
-    void IMarkdownPdfRenderer.RenderStandalone(DocumentPath source, PdfOutput output, CancellationToken cancellationToken) =>
-        GeneratePdfFromMarkdown(source.Value, output.Path.Value, PageSize.A4, cancellationToken);
+    void IMarkdownPdfRenderer.RenderStandalone(DocumentPath source, PdfOutput output, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var geometry = _overlayOptions.MarkdownLayout.ResolveStandaloneGeometry();
+        GeneratePdfFromMarkdown(source.Value, output.Path.Value, new(geometry.Width, geometry.Height), cancellationToken);
+    }
 
     void IMarkdownPdfRenderer.RenderWithStationery(DocumentPath source, PdfOutput output, StationeryTemplates stationery, CancellationToken cancellationToken) =>
         GeneratePdfFromMarkdownWithTemplates(source.Value, output.Path.Value, stationery.First.Value, stationery.Continuation.Value, cancellationToken);
@@ -41,6 +47,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath, firstTemplatePath, continuationTemplatePath);
+        EnsureStylesheetIsNotDestination(outputPdfPath);
         AtomicPdfOutput.Write(outputPdfPath, staging => ComposeTemplatedMarkdown(markdownPath, staging, firstTemplatePath, continuationTemplatePath, cancellationToken), cancellationToken);
     }
 
@@ -76,7 +83,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             if (totalPages < 1)
                 throw new InvalidDataException("The generated content PDF has no pages.");
 
-            PdfPageRenderer? pageNumbers = _overlayOptions.AddPageNumbers ? new(document) : null;
+            PdfPageRenderer? pageNumbers = _overlayOptions.AddPageNumbers ? new(document, _overlayOptions) : null;
             using var decorate = PerformanceDiagnostics.StartPhase("pdf.decorate-pages");
             for (var i = 1; i <= totalPages; i++)
             {
@@ -85,7 +92,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                 var background = i == 1 ? firstBackground : continuationBackground;
                 background.Apply(page, i, ExistingPdfTemplateFit.RequireMatchingPageGeometry);
 
-                if (i > 1 && pageNumbers is not null)
+                if ((i > 1 || _overlayOptions.NumberFirstPage) && pageNumbers is not null)
                     pageNumbers.AddPageNumber(i, _overlayOptions.PageNumberAlignment,
                         _overlayOptions.LeftMarginPoints, _overlayOptions.RightMarginPoints);
             }
@@ -118,6 +125,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     {
         cancellationToken.ThrowIfCancellationRequested();
         AtomicPdfOutput.EnsureDistinct(outputPdfPath, markdownPath);
+        EnsureStylesheetIsNotDestination(outputPdfPath);
         AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), cancellationToken);
     }
 
@@ -151,6 +159,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             .Build();
         cancellationToken.ThrowIfCancellationRequested();
         var document = Markdig.Markdown.Parse(markdown, pipeline);
+        ApplyLayoutToMarkdown(document, _overlayOptions.MarkdownLayout, cancellationToken);
         var headings = ExtractHeadings(document, cancellationToken);
         var html = document.ToHtml(pipeline);
         toHtml?.Stop();
@@ -160,6 +169,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
         // Apply CSS styling
         var fontFamily = _overlayOptions.DefaultFontFamily;
+        var layout = _overlayOptions.MarkdownLayout;
 
         // Convert points to pixels for CSS (1pt = 1.333px approximately, but we'll use pt directly in CSS)
         var topMarginFirstPage = margins.FirstTop;
@@ -173,34 +183,34 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                       <style>
                           body {
                               font-family: {{fontFamily}};
-                              font-size: 11pt;
-                              line-height: 1.45;
-                              color: #222;
+                              font-size: {{layout.BodyFontSizePoints}}pt;
+                              line-height: {{layout.BodyLineHeight}};
+                              color: {{layout.BodyColor}};
                               margin: 0;
                           }
 
                           h1 {
-                              font-size: 22pt;
+                              font-size: {{layout.Heading1.FontSizePoints}}pt;
                               font-weight: bold;
-                              margin-top: 0;
-                              margin-bottom: 12px;
-                              color: #333;
+                              margin-top: {{(layout.Heading1.MarginTopPixels == 0 ? "0" : FormattableString.Invariant($"{layout.Heading1.MarginTopPixels}px"))}};
+                              margin-bottom: {{layout.Heading1.MarginBottomPixels}}px;
+                              color: {{layout.Heading1.Color}};
                           }
 
                           h2 {
-                              font-size: 16pt;
+                              font-size: {{layout.Heading2.FontSizePoints}}pt;
                               font-weight: bold;
-                              margin-top: 24px;
-                              margin-bottom: 10px;
-                              color: #444;
+                              margin-top: {{layout.Heading2.MarginTopPixels}}px;
+                              margin-bottom: {{layout.Heading2.MarginBottomPixels}}px;
+                              color: {{layout.Heading2.Color}};
                           }
 
                           h3 {
-                              font-size: 13pt;
+                              font-size: {{layout.Heading3.FontSizePoints}}pt;
                               font-weight: bold;
-                              margin-top: 18px;
-                              margin-bottom: 6px;
-                              color: #555;
+                              margin-top: {{layout.Heading3.MarginTopPixels}}px;
+                              margin-bottom: {{layout.Heading3.MarginBottomPixels}}px;
+                              color: {{layout.Heading3.Color}};
                           }
 
                           p {
@@ -212,26 +222,26 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                               width: 100%;
                               border-collapse: collapse;
                               margin-bottom: 20px;
-                              font-size: 10.5pt;
+                              font-size: {{layout.TableFontSizePoints}}pt;
                           }
 
                           th {
-                              background-color: rgba(239, 239, 239, 0.25);
+                              background-color: {{layout.TableHeaderColor ?? "rgba(239, 239, 239, 0.25)"}};
                               font-weight: bold;
-                              padding: 8px;
-                              border-bottom: 2px solid #cccccc;
+                              padding: {{layout.TableCellPaddingPixels}}px;
+                              border-bottom: {{layout.TableHeaderBorderWidthPixels}}px solid {{layout.TableHeaderBorderColor}};
                               text-align: left;
                           }
 
                           td {
-                              padding: 8px;
-                              border-bottom: 1px solid #dddddd;
+                              padding: {{layout.TableCellPaddingPixels}}px;
+                              border-bottom: {{layout.TableCellBorderWidthPixels}}px solid {{layout.TableCellBorderColor}};
                               vertical-align: top;
                           }
 
                           /* Zebra striping � iText supports this only in this exact form */
                           tr.even td {
-                              background-color: rgba(247, 247, 247, 0.25);
+                              background-color: {{layout.TableEvenRowColor ?? "rgba(247, 247, 247, 0.25)"}};
                           }
 
                           /* Totals row � iText friendly */
@@ -250,10 +260,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
                           /* Code blocks */
                           pre {
-                              font-family: Consolas, "Courier New", monospace;
-                              font-size: 9pt;
-                              background-color: rgba(245, 245, 245, 0.25);
-                              border: 1px solid #e0e0e0;
+                              font-family: {{layout.CodeFontFamily}};
+                              font-size: {{layout.CodeFontSizePoints}}pt;
+                              background-color: {{layout.CodeBackgroundColor ?? "rgba(245, 245, 245, 0.25)"}};
+                              border: {{layout.CodeBorderWidthPixels}}px solid {{layout.CodeBorderColor}};
                               padding: 8px 10px;
                               margin: 8px 0;
                               white-space: pre-wrap;
@@ -261,9 +271,9 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                           }
 
                           code {
-                              font-family: Consolas, "Courier New", monospace;
-                              font-size: 9pt;
-                              background-color: rgba(245, 245, 245, 0.25);
+                              font-family: {{layout.CodeFontFamily}};
+                              font-size: {{layout.CodeFontSizePoints}}pt;
+                              background-color: {{layout.CodeBackgroundColor ?? "rgba(245, 245, 245, 0.25)"}};
                               padding: 1px 4px;
                           }
 
@@ -290,7 +300,23 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                       </style>
                       """);
 
-        html = style + html;
+        var additionalStyles = new StringBuilder();
+        AppendHeadingStyle(additionalStyles, 4, layout.Heading4);
+        AppendHeadingStyle(additionalStyles, 5, layout.Heading5);
+        AppendHeadingStyle(additionalStyles, 6, layout.Heading6);
+
+        if (ResolveStylesheetPath() is { } stylesheet)
+        {
+            // This path is selected by trusted template configuration, not by Markdown input.
+            var css = MarkdownSourceReader.Read(stylesheet, cancellationToken);
+            if (css.Contains("</style", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("A custom stylesheet must contain CSS, not HTML style elements.");
+            additionalStyles.Append(css);
+        }
+
+        html = additionalStyles.Length == 0
+            ? style + html
+            : style + "<style>" + additionalStyles.ToString() + "</style>" + html;
 
         // iText pdfHTML only creates named destinations (required for bookmarks and
         // internal TOC links) for headings that are referenced by at least one
@@ -430,9 +456,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             if (_overlayOptions.AddPageNumbers)
             {
                 var totalPages = doc.GetNumberOfPages();
-                PdfPageRenderer pageNumbers = new(doc);
+                PdfPageRenderer pageNumbers = new(doc, _overlayOptions);
+                var firstNumberedPage = _overlayOptions.NumberFirstPage ? 1 : 2;
                 using var decorate = PerformanceDiagnostics.StartPhase("pdf.decorate-pages");
-                for (var i = 2; i <= totalPages; i++)
+                for (var i = firstNumberedPage; i <= totalPages; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     pageNumbers.AddPageNumber(i,
@@ -442,9 +469,65 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                 }
 
                 decorate?.Stop();
-                LogPageNumbersAdded(totalPages - 1);
+                LogPageNumbersAdded(totalPages - firstNumberedPage + 1);
             }
         }, cancellationToken);
+    }
+
+    private string? ResolveStylesheetPath()
+    {
+        if (_overlayOptions.MarkdownLayout.StylesheetPath is not { } stylesheet)
+            return null;
+        var directory = string.IsNullOrEmpty(_overlayOptions.TemplateDirectory)
+            ? AppContext.BaseDirectory
+            : _overlayOptions.TemplateDirectory;
+        return Path.GetFullPath(stylesheet, Path.GetFullPath(directory));
+    }
+
+    private void EnsureStylesheetIsNotDestination(string outputPdfPath)
+    {
+        if (ResolveStylesheetPath() is { } stylesheet)
+            AtomicPdfOutput.EnsureDistinct(outputPdfPath, stylesheet);
+    }
+
+    private static void AppendHeadingStyle(StringBuilder css, int level, MarkdownHeadingStyle? style)
+    {
+        if (style is null)
+            return;
+        css.Append(CultureInfo.InvariantCulture,
+            $"h{level} {{ font-size: {style.FontSizePoints}pt; font-weight: bold; color: {style.Color}; margin-top: {style.MarginTopPixels}px; margin-bottom: {style.MarginBottomPixels}px; }}");
+    }
+
+    internal static void ApplyLayoutToMarkdown(MarkdownDocument document, MarkdownLayoutOptions layout, CancellationToken cancellationToken)
+    {
+        if (layout.NumberHeadings)
+        {
+            int[] counters = new int[6];
+            foreach (var block in document)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (block is not HeadingBlock heading || heading.Inline?.FirstChild is not { } first)
+                    continue;
+                counters[heading.Level - 1]++;
+                Array.Clear(counters, heading.Level, counters.Length - heading.Level);
+                var number = string.Join(".", counters.Take(heading.Level).Select(value => value.ToString(CultureInfo.InvariantCulture)));
+                first.InsertBefore(new LiteralInline(number + " "));
+            }
+        }
+
+        if (layout.StripeTableRows)
+        {
+            foreach (var table in document.Descendants<Table>())
+            {
+                var bodyRow = 0;
+                foreach (var block in table)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (block is TableRow { IsHeader: false } row && ++bodyRow % 2 == 0)
+                        row.GetAttributes().AddClass("even");
+                }
+            }
+        }
     }
 
     /// <summary>
