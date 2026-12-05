@@ -427,6 +427,58 @@ Per-template `MarkdownLayout` settings override the legacy defaults. For example
 - Optional `StylesheetPath` loads trusted, bounded local CSS after built-in styles. Relative paths resolve against the configured template directory, or executable directory without stationery. CSS resource URLs remain relative to the Markdown source directory and subject to the existing resource-retrieval policy. Keep page geometry and margins in the typed settings; custom CSS is subject to pdfHTML capabilities and may override built-in styles. Missing, invalidly encoded or HTML-style-element-containing stylesheets fail rendering rather than replacing an existing PDF. Unsupported CSS syntax or properties may be ignored by pdfHTML.
 - Page-number formatting applies to all renderer paths and continues to use document-scoped Helvetica. The first page is excluded unless explicitly enabled; `{total}` always means the physical page count.
 
+### Generated table of contents and cross-references
+
+All document structure features are opt-in per named template (including `no_template`). For example, inside its `MarkdownLayout` section:
+
+```json
+{
+  "NumberHeadings": true,
+  "Structure": {
+    "GenerateTableOfContents": true,
+    "TocTitle": "Table of contents",
+    "TocMinimumHeadingLevel": 2,
+    "TocMaximumHeadingLevel": 4,
+    "TocPlacement": "AfterFirstHeading",
+    "TocPageNumbers": true,
+    "TocPageBreakAfter": true,
+    "EnableCrossReferences": true
+  }
+}
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `GenerateTableOfContents` | `false` | Generate visible, clickable entries for top-level Markdown headings in the selected level range. |
+| `TocMinimumHeadingLevel` | `1` | First included heading level (1–6). |
+| `TocMaximumHeadingLevel` | `3` | Last included heading level (1–6). |
+| `TocTitle` | `Contents` | Visible title; not numbered and not added to the PDF outline. |
+| `TocPlacement` | `Beginning` | `Beginning`, `AfterFirstHeading`, or `Placeholder`. |
+| `TocPageNumbers` | `false` | Display logical page numbers (the same start offset as `PageNumberStart`), even if page footers are disabled. |
+| `TocPageBreakAfter` | `false` | Insert a page break after the table of contents. |
+| `EnableCrossReferences` | `false` | Resolve explicit `xref:` Markdown links to the referenced heading's title. |
+
+The headings are the same top-level headings used by the PDF bookmarks. Their identifiers remain the original Markdig GitHub-style identifiers even when `NumberHeadings` adds section numbers. A table of contents with no qualifying headings is omitted. For `Placeholder` placement, insert exactly one complete, empty top-level fence:
+
+~~~~markdown
+# Cover
+
+```toc
+```
+
+## Introduction
+
+See [reference](xref:architecture) for details.
+
+## Architecture
+~~~~
+
+With cross-references enabled, `[reference](xref:architecture)` displays the actual heading title (including its configured heading number) and links to `#architecture`. The author-provided label is replaced. Ordinary `[label](#architecture)` links continue to work unchanged. IDs are matched exactly, including Markdig's suffixes for duplicate heading text. References inside headings, unknown reference IDs and ambiguous explicit heading IDs are rejected before publication. Literal code and raw HTML blocks are not interpreted as cross-reference directives.
+
+Page numbers come from the generated PDF's actual heading destinations, not estimated Markdown lengths. When enabled, the renderer reserves a page-number column, renders a provisional content PDF, then re-renders with resolved logical page numbers. It checks the resulting destinations and permits up to three numbered passes; unresolved or unstable destinations fail rendering rather than publishing inaccurate numbers. Only the final content PDF is decorated with stationery, page footers and bookmarks. Existing PDFs are not modified by these Markdown-only structure settings.
+
+### Default styling
+
 Default styling applied to Markdown-generated PDFs:
 
 | Element | Style |
@@ -482,14 +534,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #19](https://github.com/enijburg/OverlayPDF/pull/19), commit [c1d4d30](https://github.com/enijburg/OverlayPDF/commit/c1d4d30a85a8e3ebf50bdde4fc70ed1d8c1a3f56), merged into main on 2026-12-05 as `da9218f`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #20](https://github.com/enijburg/OverlayPDF/pull/20), commit [f35b4f0](https://github.com/enijburg/OverlayPDF/commit/f35b4f098ea9eda09d28d057231573abc89ca896), merged into main on 2026-12-05 as `2bf6097`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 387/387 | 387/387 | All |
+| Tests passed | 411/411 | 411/411 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.34% | 96.34% | 95% |
-| Branch coverage | 93.31% | 93.31% | 90% |
+| Line coverage | 96.51% | 96.51% | 95% |
+| Branch coverage | 92.73% | 92.66% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -572,7 +624,8 @@ Completed milestones and planned engineering work:
 | PDF initialization profiling | Complete ([PR #17](https://github.com/enijburg/OverlayPDF/pull/17)); standard-font registration isolated as the dominant preparation allocation cost |
 | Standard-font program reuse | Complete ([PR #18](https://github.com/enijburg/OverlayPDF/pull/18)); 364 tests and 8 visual comparisons passed, 96.01% line and 92.78% branch coverage. About 4 MiB less cumulative managed allocation per Markdown conversion; latency impact inconclusive. |
 | Document layout configuration and validation progress | Complete ([PR #19](https://github.com/enijburg/OverlayPDF/pull/19)); 387 tests passed on Windows and WSL, with successful visual regression |
-| CLI usability | Implemented on feature branch; validation pending |
+| CLI usability | Complete ([PR #20](https://github.com/enijburg/OverlayPDF/pull/20)); 411 tests passed on Windows and WSL, with successful visual regression |
+| Document structure | Implemented on feature branch; validation pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

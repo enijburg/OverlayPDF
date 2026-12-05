@@ -1,5 +1,6 @@
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
+using iText.Kernel.Pdf.Canvas.Parser;
 using Microsoft.Extensions.Configuration;
 using OverlayPDF.Cli;
 using Path = System.IO.Path;
@@ -121,6 +122,50 @@ public sealed class CliApplicationTests
             var size = document.GetPage(1).GetPageSize();
             Assert.AreEqual(600f, size.GetWidth());
             Assert.AreEqual(420f, size.GetHeight());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Run_DocumentStructure_BindsOptionsAndRendersPlaceholder()
+    {
+        var directory = Directory.CreateTempSubdirectory("overlaypdf-cli-structure-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "document.md");
+            File.WriteAllText(input, "# Cover\n\n```toc\n```\n\n## Introduction\n\nSee [reference](xref:conclusion).\n\n## Conclusion");
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PdfOverlayOptions:no_template:MarkdownLayout:NumberHeadings"] = "true",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:GenerateTableOfContents"] = "true",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:TocPlacement"] = "Placeholder",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:TocTitle"] = "Section index",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:TocMinimumHeadingLevel"] = "2",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:TocMaximumHeadingLevel"] = "2",
+                ["PdfOverlayOptions:no_template:MarkdownLayout:Structure:EnableCrossReferences"] = "true"
+            }).Build();
+
+            var request = CliRequest.Resolve(CliArguments.Parse(["--no-template", input]), configuration);
+            var structure = request.Options.MarkdownLayout.Structure;
+            Assert.IsTrue(structure.GenerateTableOfContents);
+            Assert.AreEqual(TableOfContentsPlacement.Placeholder, structure.TocPlacement);
+            Assert.AreEqual(2, structure.TocMinimumHeadingLevel);
+            Assert.AreEqual(2, structure.TocMaximumHeadingLevel);
+            Assert.IsTrue(structure.EnableCrossReferences);
+            Assert.IsFalse(structure.TocPageNumbers);
+
+            Assert.AreEqual(CliExitCode.Success, CliApplication.Run(["--no-template", input], configuration));
+            using var document = new PdfDocument(new PdfReader(request.Output.Path.Value));
+            Assert.AreEqual(1, document.GetNumberOfPages());
+            var text = PdfTextExtractor.GetTextFromPage(document.GetPage(1));
+            Assert.Contains("Section index", text);
+            Assert.Contains("1.1 Introduction", text);
+            Assert.Contains("See 1.2 Conclusion.", text);
+            Assert.IsLessThan(text.IndexOf("Section index", StringComparison.Ordinal), text.IndexOf("1 Cover", StringComparison.Ordinal));
+            Assert.IsLessThan(text.IndexOf("1.1 Introduction", StringComparison.Ordinal), text.IndexOf("Section index", StringComparison.Ordinal));
         }
         finally
         {
