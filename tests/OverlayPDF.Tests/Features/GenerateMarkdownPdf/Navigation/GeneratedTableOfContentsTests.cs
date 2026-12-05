@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using iText.Forms;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
@@ -77,7 +76,8 @@ public sealed class GeneratedTableOfContentsTests
 
             using var pdf = new PdfDocument(new PdfReader(output));
             Assert.AreEqual(3, pdf.GetNumberOfPages());
-            var tocText = Regex.Replace(PdfTextExtractor.GetTextFromPage(pdf.GetPage(1)), @"\s+", " ");
+            var tocText = string.Join(" ", PdfTextExtractor.GetTextFromPage(pdf.GetPage(1))
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             Assert.Contains("Document contents", tocText);
             Assert.Contains("1 Overview", tocText);
             Assert.Contains("1.1 Details", tocText);
@@ -100,7 +100,8 @@ public sealed class GeneratedTableOfContentsTests
             Assert.Contains("details", GetDestinationNames(pdf.GetPage(2)));
 
             var names = pdf.GetCatalog().GetNameTree(PdfName.Dests).GetNames();
-            foreach (var (id, physicalPage) in new (string, int)[] { ("overview", 2), ("details", 3) })
+            (string Id, int Page)[] expectedDestinations = [("overview", 2), ("details", 3)];
+            foreach (var (id, physicalPage) in expectedDestinations)
             {
                 var destination = names.Single(entry => entry.Key.GetValue() == id).Value;
                 Assert.IsExactInstanceOfType<PdfArray>(destination);
@@ -252,8 +253,8 @@ public sealed class GeneratedTableOfContentsTests
 
     private static string[] GetDestinationNames(PdfPage page) =>
         [.. page.GetAnnotations().OfType<PdfLinkAnnotation>()
-            .Select(link => link.GetAction())
-            .Where(action => action is not null && PdfName.GoTo.Equals(action.Get(PdfName.S)))
+            .Select(link => link.GetAction()).OfType<PdfDictionary>()
+            .Where(action => PdfName.GoTo.Equals(action.Get(PdfName.S)))
             .Select(action => action.Get(PdfName.D)).OfType<PdfString>()
             .Select(destination => destination.GetValue())];
 
