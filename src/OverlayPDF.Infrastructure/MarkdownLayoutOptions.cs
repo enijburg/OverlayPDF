@@ -92,6 +92,9 @@ public sealed record MarkdownLayoutOptions
     /// <summary>Optional linked table of contents and cross-references.</summary>
     public MarkdownStructureOptions Structure { get; set; } = new();
 
+    /// <summary>Widget appearance for explicitly requested digital signature fields.</summary>
+    public DigitalSignatureOptions DigitalSignatures { get; set; } = new();
+
     /// <summary>Optional trusted stylesheet path; relative to the template directory or executable directory.</summary>
     public string? StylesheetPath { get; set; }
 
@@ -122,6 +125,7 @@ public sealed record MarkdownLayoutOptions
     {
         _ = ResolveStandaloneGeometry();
         Structure.Validate();
+        DigitalSignatures.Validate();
         ValidatePositive(BodyFontSizePoints, nameof(BodyFontSizePoints));
         ValidatePositive(BodyLineHeight, nameof(BodyLineHeight));
         ValidateColor(BodyColor, nameof(BodyColor));

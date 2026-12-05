@@ -73,7 +73,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var tempContentPdf = Path.GetTempFileName();
         try
         {
-            var headings = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false, cancellationToken);
+            var content = RenderMarkdownContent(markdownPath, tempContentPdf, pageSize, finalizeDocument: false, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
             using var stationery = PerformanceDiagnostics.StartPhase("pdf.stationery");
@@ -104,8 +104,10 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             }
 
             decorate?.Stop();
-            AddOutlines(document, headings, cancellationToken);
-            LogOutputOutlinesAdded(headings.Count);
+            DigitalSignatureFieldFinalizer.Apply(document, content.DigitalSignatureFieldNames,
+                _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
+            AddOutlines(document, content.Headings, cancellationToken);
+            LogOutputOutlinesAdded(content.Headings.Count);
         }
         finally
         {
@@ -138,7 +140,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         AtomicPdfOutput.Write(outputPdfPath, staging => RenderMarkdownContent(markdownPath, staging, pageSize, finalizeDocument: true, cancellationToken), overwriteExisting, cancellationToken);
     }
 
-    private List<(int Level, string Text, string Id)> RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument, CancellationToken cancellationToken)
+    private RenderedMarkdownContent RenderMarkdownContent(string markdownPath, string outputPdfPath, PageSize pageSize, bool finalizeDocument, CancellationToken cancellationToken)
     {
         using var render = PerformanceDiagnostics.StartPhase("markdown.render");
         cancellationToken.ThrowIfCancellationRequested();
@@ -149,7 +151,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         var markdown = MarkdownSourceReader.Read(markdownPath, cancellationToken);
         read?.Stop();
         using var preprocess = PerformanceDiagnostics.StartPhase("markdown.preprocess");
-        var preprocessed = markdownProcessor.Preprocess(markdown, cancellationToken);
+        var preprocessed = markdownProcessor.Preprocess(markdown, _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
         preprocess?.Stop();
         var hasSignatureBlocks = preprocessed.HasSignatureBlocks;
         markdown = preprocessed.Text;
@@ -373,10 +375,11 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         }
 
         // Post-process only the final content PDF, preserving fields, destinations and annotations.
-        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers))
-            PostProcessPdf(outputPdfPath, headings, cancellationToken);
+        RenderedMarkdownContent content = new(headings, preprocessed.DigitalSignatureFieldNames);
+        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers || content.DigitalSignatureFieldNames.Count > 0))
+            PostProcessPdf(outputPdfPath, content, cancellationToken);
 
-        return headings;
+        return content;
     }
 
     private void ConvertHtmlToPdf(string html, string markdownPath, string outputPdfPath, PageSize pageSize,
@@ -469,11 +472,11 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
     }
 
     /// <summary>
-    /// Reopens a finished PDF in stamping mode to add bookmarks and/or page numbers,
+    /// Reopens a finished PDF in stamping mode to finalize signature fields, bookmarks and page numbers,
     /// then writes the result back to the same path.
     /// </summary>
     private void PostProcessPdf(string pdfPath,
-        IReadOnlyList<(int Level, string Text, string Id)> headings, CancellationToken cancellationToken)
+        RenderedMarkdownContent content, CancellationToken cancellationToken)
     {
         using var finalize = PerformanceDiagnostics.StartPhase("pdf.finalize");
         AtomicPdfOutput.Write(pdfPath, staging =>
@@ -482,10 +485,13 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             using var writer = new PdfWriter(staging);
             using var doc = new PdfDocument(reader, writer);
 
-            if (headings.Count > 0)
+            DigitalSignatureFieldFinalizer.Apply(doc, content.DigitalSignatureFieldNames,
+                _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
+
+            if (content.Headings.Count > 0)
             {
-                AddOutlines(doc, headings, cancellationToken);
-                LogOutlinesAdded(headings.Count);
+                AddOutlines(doc, content.Headings, cancellationToken);
+                LogOutlinesAdded(content.Headings.Count);
             }
 
             if (_overlayOptions.AddPageNumbers)
