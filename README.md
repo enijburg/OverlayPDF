@@ -1,9 +1,10 @@
 # OverlayPDF
 
-> A .NET 11 command-line tool for overlaying text PDFs with branded templates — and for converting Markdown to professionally styled PDFs with timelines, signature blocks, and flowcharts.
+> Cross-platform .NET 11 command-line tool for applying branded stationery to existing PDFs and generating styled PDFs from Markdown, with native diagrams, fillable signature fields, bookmarks, and safe publication.
 
 [![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![iText](https://img.shields.io/badge/iText-9.4-0077C8)](https://itextpdf.com/)
+[![iText](https://img.shields.io/badge/iText-9.8.1.1-0077C8)](https://itextpdf.com/)
+[![Markdig](https://img.shields.io/badge/Markdig-1.6.0-0077C8)](https://github.com/xoofx/markdig)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 ---
@@ -16,6 +17,7 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Usage](#usage)
+  - [Cooperative cancellation](#cooperative-cancellation)
 - [Configuration](#configuration)
 - [Markdown Support](#markdown-support)
   - [Standard Markdown](#standard-markdown)
@@ -25,8 +27,17 @@
   - [Signature Blocks](#signature-blocks)
   - [Mermaid Flowcharts](#mermaid-flowcharts)
   - [Unicode and Special Characters](#unicode-and-special-characters)
+  - [Markdown input and rendering limits](#markdown-input-and-rendering-limits)
+  - [External resources](#external-resources)
   - [Styling](#styling)
-- [Known Issues](#known-issues)
+- [Compatibility and limitations](#compatibility-and-limitations)
+- [Architecture](#architecture)
+- [Development and validation](#development-and-validation)
+  - [Validation baseline](#validation-baseline)
+  - [Visual PDF regression testing](#visual-pdf-regression-testing)
+  - [Linux and WSL validation](#linux-and-wsl-validation)
+  - [Coverage and performance](#coverage-and-performance)
+- [Roadmap](#roadmap)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 - [Author](#author)
@@ -35,9 +46,9 @@
 
 ## Overview
 
-OverlayPDF merges your content PDFs with pre-designed template PDFs — applying one template to the first page and another to continuation pages. This makes it easy to produce documents with consistent branding such as letterheads, footers, and page borders.
+OverlayPDF applies pre-designed stationery PDFs as page backgrounds, using one template for the first page and another for continuation pages. Existing PDF content and page geometry are preserved rather than flattened or translated. This makes it easy to produce documents with consistent branding such as letterheads, footers, and page borders.
 
-It also converts Markdown files directly to PDF, complete with template overlays, and supports custom extensions for **timeline diagrams**, **signature blocks**, and **Mermaid flowcharts**.
+It also generates standalone or branded PDFs from Markdown, with **timeline diagrams**, **signature blocks**, and **Mermaid flowcharts**. Rendering runs locally on Windows or Linux without a browser or external diagram-rendering service. Existing destinations are replaced only after successful rendering and validation.
 
 <img width="1024" alt="image" src="https://github.com/user-attachments/assets/02dd36dc-20e8-4608-8fb6-a485e1311682" />
 
@@ -45,14 +56,18 @@ It also converts Markdown files directly to PDF, complete with template overlays
 
 | Feature | Description |
 |---|---|
-| **Template Overlay** | Apply separate first-page and continuation-page templates to any text PDF |
-| **Markdown → PDF** | Render `.md` files as fully styled PDFs with template overlays |
+| **Template Overlay** | Apply separate first-page and continuation-page backgrounds to compatible existing PDFs; optionally scale stationery proportionally |
+| **Markdown → PDF** | Render `.md` files as styled standalone or branded PDFs |
+| **Document Structure** | Generate heading bookmarks and internal destinations; retain existing PDF annotations and forms when stamping |
 | **Timeline Diagrams** | Gantt-style timelines with sections, tasks, milestones, and durations |
-| **Signature Blocks** | Fillable AcroForm signature fields generated from Markdown tables |
+| **Signature Blocks** | Independently fillable AcroForm text fields generated from Markdown tables, with deterministic unique names |
 | **Mermaid Flowcharts** | Native SVG rendering of flowcharts — no external tools required |
 | **Page Numbering** | Configurable alignment (Left / Center / Right) on continuation pages |
 | **Multiple Templates** | Define named template configurations in `appsettings.json` |
-| **Drag & Drop** | Create a desktop shortcut and drop files onto it for one-click processing |
+| **Atomic Publication** | Stage and validate output before replacing the destination; preserve existing output on rendering failure |
+| **Cooperative Cancellation** | Ctrl+C cancellation with exit code 130 before publication |
+| **Rendering Robustness** | Syntax-aware directives, strict Unicode decoding, bounded local resources and PNG dimensions |
+| **Drag & Drop (Windows)** | Create a desktop shortcut and drop files onto it for one-click processing |
 
 ---
 
@@ -60,7 +75,9 @@ It also converts Markdown files directly to PDF, complete with template overlays
 
 ### Prerequisites
 
-- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
+- Windows or Linux with the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) matching `global.json` (11.0.100, with latest-feature roll-forward).
+- Git to clone the repository. A framework-dependent published executable requires the .NET 11 runtime on its target machine.
+- Optional: compatible single-page stationery PDFs and local font files. PowerShell 7 is used by development scripts; Python and Poppler are required only for opt-in visual regression tests.
 
 ### Installation
 
@@ -70,33 +87,49 @@ git clone https://github.com/enijburg/OverlayPDF.git
 cd OverlayPDF
 
 # Build and publish
-dotnet publish src/OverlayPDF/OverlayPDF.csproj -c Release
+dotnet publish src/OverlayPDF/OverlayPDF.csproj -c Release --self-contained false -o artifacts/publish
+cd artifacts/publish
 ```
+
+Configure the supplied `appsettings.json` before running with stationery; its template paths are examples. Use absolute template paths appropriate for your operating system. For standalone Markdown, the supplied `no_template` configuration can be used without stationery files.
 
 ### Usage
 
 ```bash
+# Show command-line help
+dotnet OverlayPDF.dll --help
+
+# Convert Markdown without a template
+dotnet OverlayPDF.dll --no-template "path/to/document.md"
+
 # Overlay a PDF with the default template
-OverlayPDF.exe "path/to/document.pdf"
+dotnet OverlayPDF.dll "path/to/document.pdf"
 
 # Overlay using a named template
-OverlayPDF.exe --template template_1 "path/to/document.pdf"
+dotnet OverlayPDF.dll --template template_1 "path/to/document.pdf"
 
 # Convert Markdown to PDF with a template
-OverlayPDF.exe --template template_1 "path/to/document.md"
-
-# Convert Markdown to PDF without a template
-OverlayPDF.exe --no-template "path/to/document.md"
+dotnet OverlayPDF.dll --template template_1 "path/to/document.md"
 ```
 
-The output file is created beside the input with suffix `_<template-name>.pdf` or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input. `--no-template` is only valid for Markdown. Use `--help` for usage. Existing output is replaced only after a complete PDF has been generated and reopened successfully.
+These commands work on both Windows and Linux from the publish directory. You can also invoke `OverlayPDF.exe` on Windows or `./OverlayPDF` on Linux directly.
 
-Exit codes: `0` success, `1` unexpected failure, `2` invalid arguments, `3` invalid configuration, `4` missing input, `5` rendering/processing failure, `6` output publication failure, `130` cancellation.
+The output file is created beside the input with suffix `_<template-name>.pdf` (lowercase template name) or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input. `--no-template` is only valid for Markdown. Use `--help` for usage. Existing output is replaced only after a complete PDF has been generated and reopened successfully.
+
+| Exit code | Meaning |
+|---:|---|
+| 0 | Success |
+| 1 | Unexpected failure |
+| 2 | Invalid arguments |
+| 3 | Invalid configuration |
+| 4 | Input unavailable |
+| 5 | Rendering or processing failure |
+| 6 | Output publication failure |
+| 130 | Cancellation before publication |
 
 ### Cooperative cancellation
 
 Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellation. OverlayPDF stops at cooperative checkpoints and returns exit code 130 when cancellation prevents publication. Existing destination files remain unchanged and temporary staging files are cleaned up on normal cancellation, subject to filesystem access. Resource reads, Markdown special blocks, heading processing, page stamping and final publication observe the same cancellation token. Synchronous Markdig, diagram and iText operations may need to finish or unwind before cancellation is observed; cancellation is not a forced interruption. Once the final same-directory rename succeeds, the operation returns success, even if cancellation arrives immediately afterward. A cancellation racing with that rename can therefore still result in a fully published PDF. Forced process termination and SIGTERM are outside this cooperative Ctrl+C contract.
-
 
 > **Tip:** Create a desktop shortcut to `OverlayPDF.exe` and drag-and-drop PDF or Markdown files onto it for quick processing.
 
@@ -108,7 +141,15 @@ Edit `appsettings.json` beside the executable to define named template configura
 
 ```json
 {
+  "DefaultTemplate": "template_1",
   "PdfOverlayOptions": {
+    "no_template": {
+      "DefaultFontFamily": "sans-serif",
+      "ContinuationTopMarginPoints": 0,
+      "ContinuationBottomMarginPoints": 0,
+      "AddPageNumbers": true,
+      "PageNumberAlignment": "Right"
+    },
     "template_1": {
       "TemplateDirectory": "C:\\Temp\\Templates",
       "FirstPageTemplate": "InitialPageTemplate.pdf",
@@ -121,18 +162,22 @@ Edit `appsettings.json` beside the executable to define named template configura
       "LeftMarginPoints": 60,
       "RightMarginPoints": 60,
       "AddPageNumbers": true,
-      "PageNumberAlignment": "Right"
+      "PageNumberAlignment": "Right",
+      "ExistingPdfTemplateFit": "RequireMatchingPageGeometry"
     }
   }
 }
 ```
+
+The reserved `no_template` section configures standalone Markdown output (A4), selected by `--no-template`. It may also specify `FontsDirectory` for custom fonts. All margin values are in PDF points (72 points = 1 inch). The following defaults apply when a setting is omitted; the shipped sample configuration overrides some of them.
 
 | Setting | Description | Default |
 |---|---|---|
 | `TemplateDirectory` | Path to the folder containing template PDFs | — |
 | `FirstPageTemplate` | Template PDF applied to page 1 | — |
 | `ContinuationPageTemplate` | Template PDF applied to pages 2+ | — |
-| `DefaultFontFamily` | Font used for Markdown rendering | `Arial` |
+| `DefaultFontFamily` | CSS font family used for Markdown rendering | `sans-serif` (CLI fallback) |
+| `FontsDirectory` | Optional directory of additional fonts (TTF/OTF) | `<TemplateDirectory>/fonts` when a template directory is configured |
 | `FirstPageTopMarginPoints` | Top margin on page 1 (in points) | `0` |
 | `FirstPageBottomMarginPoints` | Bottom margin on page 1 (in points) | `0` |
 | `ContinuationTopMarginPoints` | Top margin on pages 2+ (in points) | `72` |
@@ -149,11 +194,11 @@ Existing PDFs are stamped in place in the staged output rather than flattened in
 
 ## Markdown Support
 
-When a Markdown file (`.md`) is passed as input, OverlayPDF renders it to PDF using the configured templates. The application leverages the [Markdig](https://github.com/xoofx/markdig) library with advanced extensions, plus several custom features.
+When a Markdown file (`.md`) is passed as input, OverlayPDF renders it to PDF with the selected stationery or as a standalone document. The application leverages the [Markdig](https://github.com/xoofx/markdig) library with advanced extensions, plus several custom features.
 
 ### Standard Markdown
 
-All standard Markdown features are supported through Markdig's advanced extensions:
+Common Markdown features are supported through Markdig's advanced extensions, subject to pdfHTML's rendering capabilities:
 
 - **Headings** (`# H1` through `###### H6`)
 - **Emphasis** (`*italic*`, `**bold**`, `***bold italic***`)
@@ -256,11 +301,12 @@ Create fillable signature forms using fenced code blocks with the `signatures` l
   - **Remaining columns** — one per signatory (column headers become labels).
 - Empty cells (or cells containing only `...` / whitespace) become **fillable AcroForm fields**.
 - Pre-filled values remain as static text.
+- These are fillable PDF text fields, not cryptographic digital signatures. Repeated generated field names are given deterministic suffixes so separate fields remain independently editable.
 - Separate multiple signature sections with `---`.
 
 ### Mermaid Flowcharts
 
-Create flowchart diagrams using fenced code blocks with the `mermaid` language identifier. Flowcharts are rendered natively to SVG — **no external tools required**.
+Create flowchart diagrams using fenced code blocks with the `mermaid` language identifier. Supported flowcharts are rendered natively to SVG — **no external tools required**. Unsupported Mermaid diagram types fall back to escaped preformatted text.
 
 ````markdown
 ```mermaid
@@ -325,38 +371,36 @@ Default styling applied to Markdown-generated PDFs:
 
 ---
 
-## Known Issues
+## Compatibility and limitations
 
 - Unicode glyph coverage depends on the configured fonts, including supplementary characters.
 - Signed/certified or encrypted source PDFs are deliberately rejected. Existing PDF/A and PDF/UA conformance is not guaranteed after stamping.
 - Stationery and source page rotations must match; mixed sizes require the explicit scaling policy. Markdown uses unrotated first and continuation templates with matching dimensions.
-- External resource filtering is enforced at the pdfHTML resource-retrieval boundary. It is not a general execution sandbox.
+- External resource filtering is enforced at the pdfHTML resource-retrieval boundary. It is not a general execution sandbox or comprehensive decoded-memory budget.
+- Custom directives require complete, top-level fences; other Markdown syntax and unsupported diagram types are subject to the parser and renderer limitations.
+- Ctrl+C cancellation is cooperative. Synchronous library work may need to finish or unwind; forced termination is outside the publication guarantee.
 
 ---
-
-## Acknowledgements
-
-- [iText](https://itextpdf.com/) — PDF generation and manipulation
-- [Markdig](https://github.com/xoofx/markdig) — Markdown parsing
-- [Bouncy Castle](https://www.bouncycastle.org/csharp/) — Cryptography support
-
-## License
-
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
-
-## Author
-
-**Ewart Nijburg** — [Troolean](https://troolean.com)
 
 ## Architecture
 
 OverlayPDF uses a small domain model and two application vertical slices (Markdown generation and existing-PDF stamping). The executable is the CLI composition root; iText, Markdig, filesystem publication and PDF-specific configuration are owned by Infrastructure. Domain and Application have no third-party package dependencies.
 
+| Project | Responsibility |
+|---|---|
+| `src/OverlayPDF` | CLI, configuration and composition root |
+| `src/OverlayPDF.Domain` | Validated document, stationery and page-layout values |
+| `src/OverlayPDF.Application` | GenerateMarkdownPdf and StampExistingPdf vertical slices, commands, handlers and rendering ports |
+| `src/OverlayPDF.Infrastructure` | Markdown/PDF rendering, diagrams, resource retrieval and atomic publication |
+| `tests/OverlayPDF.Tests` | Feature-owned MSTest tests, integration regressions and architecture guards |
+
+The same cancellation token flows from the CLI through the application handlers to the rendering adapters. The test project follows the application vertical slices, with separate domain, CLI, architecture and genuinely shared test support.
+
 See [architecture and dependency rules](docs/engineering/ARCHITECTURE.md) for the assembly graph, value objects and compatibility decisions.
 
 ## Development and validation
 
-The repository uses .NET SDK 11.0.100, C# 15, SDK analyzers, central NuGet package management, MSTest 4 and Microsoft.Testing.Platform.
+The repository uses .NET SDK 11.0.100, C# 15, SDK analyzers, central NuGet package management, MSTest.Sdk 4.5.3 and Microsoft.Testing.Platform. Warnings are treated as errors, and validation includes restore, transitive dependency vulnerability audit, formatting, build, tests, coverage and diff checks. Selected switches add publication, WSL and visual regression checks. Source-generated structured logging is enforced through CA1848 and CA1873; CA2016 enforces production cancellation-token forwarding.
 
 ```powershell
 pwsh ./scripts/Invoke-Validation.ps1
@@ -365,6 +409,22 @@ pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish
 ```
 
 See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository instructions](AGENTS.md). Enable the optional local hook using `git config --local core.hooksPath .githooks`.
+
+### Validation baseline
+
+Latest validated implementation: [PR #14](https://github.com/enijburg/OverlayPDF/pull/14), commit [6ab2699](https://github.com/enijburg/OverlayPDF/commit/6ab269910a2bf1164400964743533e74fc787784), merged into main on 2026-12-05 as `94e99ea`. These are recorded validation results for the implementation, not live CI badges.
+
+| Check | Windows | Ubuntu 24.04 WSL | Required |
+|---|---:|---:|---:|
+| Tests passed | 328/328 | 328/328 | All |
+| Failed tests | 0 | 0 | 0 |
+| Line coverage | 95.75% | 95.75% | 95% |
+| Branch coverage | 92.46% | 92.46% | 90% |
+| Validation gates | 11/11 | 12/12 | All selected |
+| Publish | Passed | Passed | When selected |
+| Visual regression | Not requested | 8/8 scenarios matched | All when selected |
+
+All eight WSL scenarios matched the unchanged pinned reference exactly. Native Windows visual regression was not run for this baseline. The visual suite does not replace structural PDF tests or independent human review.
 
 ### Visual PDF regression testing
 
@@ -412,4 +472,44 @@ pwsh ./scripts/Invoke-Validation.ps1 -MinimumLineCoverage 96 -MinimumBranchCover
 pwsh ./scripts/Measure-Performance.ps1 -SectionCounts 1,10,100 -Iterations 5
 ```
 
-Coverage includes all four production assemblies and excludes only SDK-generated regex implementation source files; authored code remains in scope. Validation fails if any production assembly is missing from the report. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. The validated pre-architecture Windows Release baseline on 2026-12-04 is 173 passing tests, 95.67% line coverage and 90.59% branch coverage. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+Coverage includes all four production assemblies and excludes only SDK-generated regex implementation source files; authored code remains in scope. Validation fails if any production assembly is missing from the report. Every validation run collects coverage and enforces at least 95% line and 90% branch coverage; a missing report or branch metric fails validation. Threshold parameters may raise but cannot lower these floors. `-IncludeCoverage` remains accepted for compatibility but is no longer necessary. Performance reports include end-to-end CLI startup, rendering and publication, with raw samples and revision under artifacts/performance. Section counts are fixture sizes, not independently measured PDF page counts. No machine-dependent time threshold is enforced.
+
+## Roadmap
+
+Completed milestones and planned engineering work:
+
+| Milestone | Status |
+|---|---|
+| .NET 11 migration, architecture and test vertical slices | Complete ([PR #11](https://github.com/enijburg/OverlayPDF/pull/11)) |
+| Cooperative cancellation | Complete ([PR #12](https://github.com/enijburg/OverlayPDF/pull/12)) |
+| Pinned-reference visual regression | Complete ([PR #13](https://github.com/enijburg/OverlayPDF/pull/13)) |
+| Rendering robustness | Complete ([PR #14](https://github.com/enijburg/OverlayPDF/pull/14)) |
+| Performance profiling and repeatable throughput benchmarks | Planned |
+| Allocation and peak memory benchmarks | Planned |
+| Native AOT compatibility investigation | Planned |
+
+Performance optimization must preserve the existing structural tests, visual reference contract and mandatory coverage floors. Native AOT is an investigation, not a supported deployment mode.
+
+### Engineering documentation
+
+- [Architecture and dependency rules](docs/engineering/ARCHITECTURE.md)
+- [Coding standards](docs/engineering/CODE_STANDARDS.md)
+- [Rendering robustness](docs/engineering/RENDERING_ROBUSTNESS.md)
+- [Visual regression workflow](docs/engineering/VISUAL_REGRESSION.md)
+- [Repository instructions](AGENTS.md)
+
+---
+
+## Acknowledgements
+
+- [iText](https://itextpdf.com/) — PDF generation and manipulation
+- [Markdig](https://github.com/xoofx/markdig) — Markdown parsing
+- [Bouncy Castle](https://www.bouncycastle.org/csharp/) — Cryptography support
+
+## License
+
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+## Author
+
+**Ewart Nijburg** — [Troolean](https://troolean.com)
