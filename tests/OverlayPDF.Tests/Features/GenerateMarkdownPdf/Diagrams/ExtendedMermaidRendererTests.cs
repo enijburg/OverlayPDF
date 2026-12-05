@@ -153,7 +153,7 @@ public sealed class ExtendedMermaidRendererTests
     public void Render_ClassRelationship_UsesExpectedMarkerAndLineStyle(string operation, bool polygon, bool dashed)
     {
         var xml = Parse($"classDiagram\ndirection LR\nA {operation} B");
-        Assert.AreEqual(polygon ? 1 : 0, xml.Descendants(Svg + "polygon").Count());
+        Assert.HasCount(polygon ? 1 : 0, xml.Descendants(Svg + "polygon"));
         Assert.AreEqual(dashed ? 1 : 0, xml.Descendants(Svg + "polyline").Count(element => element.Attribute("stroke-dasharray") is not null));
         Assert.Contains("A", Labels(xml));
         Assert.Contains("B", Labels(xml));
