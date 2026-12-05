@@ -28,7 +28,12 @@ public static class SignatureBlockRenderer
         DigitalSignatureOptions? digitalOptions, List<string> digitalFieldNames, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(signaturesText)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(signaturesText))
+        {
+            if (digitalOptions is not null)
+                throw new InvalidDataException("A digital-signatures block requires a signature table.");
+            return string.Empty;
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine("<div class=\"signature-block\" style=\"margin: 20px 0; page-break-inside: avoid;\">");
@@ -73,6 +78,8 @@ public static class SignatureBlockRenderer
                     digitalFieldNames, cancellationToken);
                 sb.AppendLine(html);
             }
+            else if (digitalOptions is not null)
+                throw new InvalidDataException("A digital-signatures section requires a signature table.");
         }
 
         sb.AppendLine("</div>");
@@ -105,7 +112,7 @@ public static class SignatureBlockRenderer
 
         if (headerIndex == -1 || separatorIndex == -1)
         {
-            return "<p>Invalid signature table format</p>";
+            return InvalidTable(digitalOptions);
         }
 
         // Parse header to get column names
@@ -121,7 +128,7 @@ public static class SignatureBlockRenderer
 
         if (headerCells.Count < 2) // Need at least Field column and one signatory column
         {
-            return "<p>Invalid signature table format</p>";
+            return InvalidTable(digitalOptions);
         }
 
         var signatoryColumns = headerCells.Skip(1).ToList();
@@ -141,6 +148,9 @@ public static class SignatureBlockRenderer
                     allCells.RemoveAt(0);
                 if (allCells.Count > 0 && string.IsNullOrEmpty(allCells[^1]))
                     allCells.RemoveAt(allCells.Count - 1);
+
+                if (digitalOptions is not null && allCells.Count != headerCells.Count)
+                    throw new InvalidDataException("Every digital-signatures table row must match the header column count.");
 
                 if (allCells.Count >= 2)
                 {
@@ -229,6 +239,13 @@ public static class SignatureBlockRenderer
         sb.AppendLine("</table>");
 
         return sb.ToString();
+    }
+
+    private static string InvalidTable(DigitalSignatureOptions? digitalOptions)
+    {
+        if (digitalOptions is not null)
+            throw new InvalidDataException("Invalid digital-signatures table format.");
+        return "<p>Invalid signature table format</p>";
     }
 
     private static bool IsDigitalSignatureRow(string name) =>

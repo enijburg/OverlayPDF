@@ -23,7 +23,7 @@ Use the original `signatures` fence for typing names or print-and-sign workflows
 ```
 ~~~~
 
-Only a complete top-level fence with no arguments is recognized. Row labels are case-insensitive after removing bold Markdown markers; blank cells and the legacy ellipsis placeholders become form fields. Prefilled values remain static text. Native fields use the same document-wide field-name registry as text fields, with dots replaced by underscores to keep native names flat. Repeated names receive deterministic suffixes. Arbitrary HTML form fields are not selected by a substring match.
+Only a complete top-level fence with no arguments is recognized. Row labels are case-insensitive after removing bold Markdown markers; blank cells and the legacy ellipsis placeholders become form fields. Prefilled values remain static text. Malformed digital-signatures tables and data rows with a different column count from the header are rejected rather than silently dropping requested cells. Use explicit leading and trailing pipes for empty cells. Native fields use the same document-wide field-name registry as text fields, with dots replaced by underscores to keep native names flat. Repeated names receive deterministic suffixes. Arbitrary HTML form fields are not selected by a substring match.
 
 ## Configuration
 
