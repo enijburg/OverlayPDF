@@ -120,7 +120,7 @@ try {
     }
     $examples = Join-Path $publish 'examples/templates'
     New-Item -ItemType Directory -Path $examples -Force | Out-Null
-    foreach ($name in @('standalone.json', 'stationery.json', 'layout.css', 'report.md', 'stationery-first.md', 'stationery-continuation.md', 'README.md')) {
+    foreach ($name in @('standalone.json', 'stationery.json', 'layout.css', 'report.md', 'stationery-first.md', 'stationery-continuation.md')) {
         $source = Join-Path $root "examples/templates/$name"
         if ($name.EndsWith('.json', [StringComparison]::Ordinal)) {
             (Get-Content -LiteralPath $source -Raw).Replace('../../src/OverlayPDF/overlaypdf.schema.json', '../../overlaypdf.schema.json') |
@@ -185,7 +185,9 @@ try {
     New-Item -ItemType Directory -Path $parent -Force | Out-Null
     $staging = Join-Path $parent ('.overlaypdf-release-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $staging | Out-Null
-    Copy-Item -Path (Join-Path $release '*') -Destination $staging
+    foreach ($file in Get-ChildItem -LiteralPath $release -File) {
+        Copy-Item -LiteralPath $file.FullName -Destination $staging
+    }
     foreach ($line in Get-Content -LiteralPath (Join-Path $staging 'SHA256SUMS')) {
         $parts = $line -split '  ', 2
         if ($parts.Count -ne 2 -or

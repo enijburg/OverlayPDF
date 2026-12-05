@@ -5,6 +5,7 @@ param(
     [switch] $ApplyFormat,
     [switch] $IncludePublish,
     [switch] $IncludePackages,
+    [switch] $IncludeRelease,
     [switch] $IncludeWsl,
     [switch] $IncludeVisualRegression,
     [ValidateNotNullOrEmpty()][string] $WslDistribution = 'Ubuntu-24.04',
@@ -52,9 +53,14 @@ Add-Step 'test' 'dotnet' $testArguments
 if ($IncludePublish) {
     Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
 }
-if ($IncludePackages) {
+if ($IncludePackages -and -not $IncludeRelease) {
     Add-Step 'packages' 'pwsh' @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Build-LibraryPackages.ps1'),
         '-Configuration', $Configuration, '-OutputDirectory', (Join-Path $logRoot 'packages'))
+}
+if ($IncludeRelease) {
+    Add-Step 'release-harness' 'pwsh' @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Test-ReleasePackaging.ps1'))
+    Add-Step 'release' 'pwsh' @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Build-ReleasePackages.ps1'),
+        '-Configuration', $Configuration, '-OutputDirectory', (Join-Path $logRoot 'release'))
 }
 if ($IncludeVisualRegression) {
     $python = if ($IsWindows) { 'python' } else { 'python3' }
@@ -70,6 +76,7 @@ if ($IncludeWsl) {
         '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant), '-NoProgress')
     if ($IncludeVisualRegression) { $wslArguments += '-IncludeVisualRegression' }
     if ($IncludePackages) { $wslArguments += '-IncludePackages' }
+    if ($IncludeRelease) { $wslArguments += '-IncludeRelease' }
     if (-not [string]::IsNullOrWhiteSpace($WslRepositoryPath)) {
         $wslArguments += @('-RepositoryPath', $WslRepositoryPath)
     }

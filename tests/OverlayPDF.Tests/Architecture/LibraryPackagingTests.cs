@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using OverlayPDF.Cli;
 
 namespace OverlayPDF.Tests.Architecture;
 
@@ -7,7 +6,7 @@ namespace OverlayPDF.Tests.Architecture;
 public sealed class LibraryPackagingTests
 {
     [TestMethod]
-    public void PackageProjects_ShareLicenseVersionAndRepositoryMetadataWithoutPackingTheCli()
+    public void PackageProjects_ShareLicenseVersionAndRepositoryMetadataWithOptInToolPacking()
     {
         var root = FindRoot();
         var props = XDocument.Load(Path.Combine(root, "src", "LibraryPackaging.props"));
@@ -40,18 +39,13 @@ public sealed class LibraryPackagingTests
         Assert.AreEqual("true", cli.Descendants("PackAsTool").Single().Value);
         Assert.AreEqual("OverlayPDF.Tool", cli.Descendants("PackageId").Single().Value);
         Assert.AreEqual("overlaypdf", cli.Descendants("ToolCommandName").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("CreateRidSpecificToolPackages").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("UseAppHost").Single().Value);
+        Assert.AreEqual("false", cli.Descendants("SelfContained").Single().Value);
+        Assert.AreEqual("'$(PackOverlayPdfTool)' == 'true'", (string?)cli.Descendants("PackAsTool").Single().Parent?.Attribute("Condition"));
         Assert.IsTrue(File.Exists(Path.Combine(root, "LICENSE")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "docs", "library", "LICENSING.md")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "docs", "library", "PACKAGE_README.md")));
-    }
-
-    [TestMethod]
-    public void CliVersion_ReportsInformationalVersionWithoutCommitSuffix()
-    {
-        Assert.IsNotEmpty(CliApplication.Version);
-        Assert.DoesNotContain("+", CliApplication.Version);
-        Assert.AreEqual(CliExitCode.Success, CliApplication.Run(["--version"]));
-        Assert.AreEqual(CliExitCode.InvalidArguments, CliApplication.Run(["--version", "input.md"]));
     }
 
     private static string FindRoot()

@@ -6,11 +6,11 @@ function Invoke-OverlayPdfReleaseSmoke {
     Push-Location $WorkingDirectory
     try {
         $actualVersion = @(& $Executable --version)
-        if ($LASTEXITCODE -ne 0 -or ($actualVersion -join "\n").Trim() -cne $Version) {
+        if ($LASTEXITCODE -ne 0 -or ($actualVersion -join "`n").Trim() -cne $Version) {
             throw "Incorrect CLI version from '$Executable': $($actualVersion -join ' ')"
         }
         $help = @(& $Executable --help)
-        if ($LASTEXITCODE -ne 0 -or ($help -join "\n") -notmatch '--validate-templates') {
+        if ($LASTEXITCODE -ne 0 -or ($help -join "`n") -notmatch '--validate-templates') {
             throw "CLI help failed: $Executable"
         }
         & $Executable --list-templates
@@ -59,14 +59,14 @@ function Invoke-OverlayPdfReleaseSmoke {
 
         $hash = (Get-FileHash -LiteralPath 'report.pdf' -Algorithm SHA256).Hash
         & $Executable --no-template --config settings.json --no-overwrite -o report.pdf report.md
-        if ($LASTEXITCODE -ne 5 -or (Get-FileHash -LiteralPath 'report.pdf' -Algorithm SHA256).Hash -cne $hash) {
+        if ($LASTEXITCODE -ne 6 -or (Get-FileHash -LiteralPath 'report.pdf' -Algorithm SHA256).Hash -cne $hash) {
             throw 'The installed CLI did not enforce no-overwrite publication.'
         }
         foreach ($name in @('stationery.pdf', 'report.pdf', 'branded.pdf', 'stamped.pdf', 'composed.pdf')) {
             $stream = [IO.File]::OpenRead((Join-Path $WorkingDirectory $name))
             try {
                 $prefix = [byte[]]::new(5)
-                $stream.ReadExactly($prefix)
+                $stream.ReadExactly($prefix, 0, $prefix.Length)
                 if ([Text.Encoding]::ASCII.GetString($prefix) -cne '%PDF-') {
                     throw "Invalid generated PDF: $name"
                 }

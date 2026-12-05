@@ -23,6 +23,18 @@ The included default appsettings retains the repository's example stationery ent
 ./OverlayPDF --validate-templates --config /path/to/your.json
 ```
 
+The archive also contains example configurations and Markdown files. From the extracted archive root, on Linux:
+
+```sh
+./OverlayPDF --no-template --config examples/templates/standalone.json -o example-report.pdf examples/templates/report.md
+./OverlayPDF --no-template --config examples/templates/stationery.json -o examples/templates/first-page.pdf examples/templates/stationery-first.md
+./OverlayPDF --no-template --config examples/templates/stationery.json -o examples/templates/continuation-page.pdf examples/templates/stationery-continuation.md
+./OverlayPDF --validate-templates --config examples/templates/stationery.json
+./OverlayPDF --template example --config examples/templates/stationery.json -o example-branded-report.pdf examples/templates/report.md
+```
+
+On Windows use `./OverlayPDF.exe` in the same commands.
+
 ## .NET tool
 
 Install from a reviewed local feed using your configured NuGet source mapping and a compatible .NET 11 SDK.
