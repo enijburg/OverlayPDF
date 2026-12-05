@@ -108,6 +108,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
                 _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
             AddOutlines(document, content.Headings, cancellationToken);
             LogOutputOutlinesAdded(content.Headings.Count);
+            PdfMetadataWriter.Apply(document, _overlayOptions.Metadata, cancellationToken);
         }
         finally
         {
@@ -376,7 +377,8 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
 
         // Post-process only the final content PDF, preserving fields, destinations and annotations.
         RenderedMarkdownContent content = new(headings, preprocessed.DigitalSignatureFieldNames);
-        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers || content.DigitalSignatureFieldNames.Count > 0))
+        if (finalizeDocument && (headings.Count > 0 || _overlayOptions.AddPageNumbers || content.DigitalSignatureFieldNames.Count > 0 ||
+            _overlayOptions.Metadata.RequiresApplication))
             PostProcessPdf(outputPdfPath, content, cancellationToken);
 
         return content;
@@ -485,6 +487,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
             using var writer = new PdfWriter(staging);
             using var doc = new PdfDocument(reader, writer);
 
+            PdfMetadataWriter.Apply(doc, _overlayOptions.Metadata, cancellationToken);
             DigitalSignatureFieldFinalizer.Apply(doc, content.DigitalSignatureFieldNames,
                 _overlayOptions.MarkdownLayout.DigitalSignatures, cancellationToken);
 

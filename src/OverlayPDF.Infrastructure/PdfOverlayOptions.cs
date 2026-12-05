@@ -45,6 +45,9 @@ public record PdfOverlayOptions
     /// <summary>Layout for Markdown generation; existing PDFs retain their content and geometry.</summary>
     public MarkdownLayoutOptions MarkdownLayout { get; set; } = new();
 
+    /// <summary>Optional document information and XMP metadata for the final PDF.</summary>
+    public PdfMetadataOptions Metadata { get; set; } = new();
+
     /// <summary>Include the first page when page numbering is enabled.</summary>
     public bool NumberFirstPage { get; set; }
 
@@ -86,6 +89,7 @@ public record PdfOverlayOptions
             throw new InvalidOperationException("Unknown existing PDF template-fit policy.");
 
         MarkdownLayout.Validate();
+        Metadata.Validate();
         MarkdownLayoutOptions.ValidatePositive(PageNumberFontSizePoints, nameof(PageNumberFontSizePoints));
         MarkdownLayoutOptions.ValidateNonNegative(PageNumberBottomOffsetPoints, nameof(PageNumberBottomOffsetPoints));
         if (PageNumberStart < 1)
