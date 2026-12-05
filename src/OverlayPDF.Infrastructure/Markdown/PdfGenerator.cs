@@ -322,10 +322,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         if (ResolveStylesheetPath() is { } stylesheet)
         {
             // This path is selected by trusted template configuration, not by Markdown input.
-            var css = MarkdownSourceReader.Read(stylesheet, cancellationToken);
-            if (css.Contains("</style", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("A custom stylesheet must contain CSS, not HTML style elements.");
-            additionalStyles.Append(css);
+            additionalStyles.Append(MarkdownStylesheet.Read(stylesheet, cancellationToken));
         }
 
         var htmlPrefix = additionalStyles.Length == 0
@@ -519,15 +516,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         }, cancellationToken);
     }
 
-    private string? ResolveStylesheetPath()
-    {
-        if (_overlayOptions.MarkdownLayout.StylesheetPath is not { } stylesheet)
-            return null;
-        var directory = string.IsNullOrEmpty(_overlayOptions.TemplateDirectory)
-            ? AppContext.BaseDirectory
-            : _overlayOptions.TemplateDirectory;
-        return Path.GetFullPath(stylesheet, Path.GetFullPath(directory));
-    }
+    private string? ResolveStylesheetPath() => MarkdownStylesheet.ResolvePath(_overlayOptions);
 
     private void EnsureStylesheetIsNotDestination(string outputPdfPath)
     {
