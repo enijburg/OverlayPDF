@@ -1,9 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
+    <IsPackable Condition="'$(PackOverlayPdfTool)' != 'true'">false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <Import Project="../LibraryPackaging.props" Condition="'$(PackOverlayPdfTool)' == 'true'" />
+  <PropertyGroup Condition="'$(PackOverlayPdfTool)' == 'true'">
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>overlaypdf</ToolCommandName>
+    <PackageId>OverlayPDF.Tool</PackageId>
+    <Description>Cross-platform command-line PDF stationery, Markdown rendering and document composition tool.</Description>
+    <PackageReadmeFile>TOOL_README.md</PackageReadmeFile>
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PackOverlayPdfTool)' == 'true'">
+    <None Include="../../docs/release/TOOL_README.md" Pack="true" PackagePath="/" />
+    <None Include="../../docs/release/INSTALL.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
     <ProjectReference Include="../OverlayPDF.Application/OverlayPDF.Application.csproj" />
@@ -13,6 +26,7 @@
   <ItemGroup>
     <None Update="appsettings.json;overlaypdf.schema.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>
 </Project>
