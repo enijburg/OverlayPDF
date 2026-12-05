@@ -71,7 +71,7 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
             var replacement = kind == "digital-signatures"
                 ? SignatureBlockRenderer.ProcessDigitalSignatureBlock(content, signatureFieldNames, digitalOptions,
                     digitalSignatureFieldNames, cancellationToken)
-                : RenderBlock(kind, content, signatureFieldNames);
+                : RenderBlock(kind, content, signatureFieldNames, cancellationToken);
             edits.Add(new(fence.Span.Start, Math.Min(source.Length, fence.Span.End + 1) - fence.Span.Start, replacement));
             hasSignatureBlocks |= kind is "signatures" or "digital-signatures";
         }
@@ -124,13 +124,13 @@ public partial class MarkdownProcessor(MermaidRenderer mermaidRenderer)
         return new(ToPlatformNewlines(NormalizeNewlines(result.ToString())), hasSignatureBlocks, digitalSignatureFieldNames);
     }
 
-    private string RenderBlock(string kind, string content, HashSet<string> signatureFieldNames)
+    private string RenderBlock(string kind, string content, HashSet<string> signatureFieldNames, CancellationToken cancellationToken)
     {
         try
         {
             return kind switch
             {
-                "signatures" => SignatureBlockRenderer.ProcessSignatureBlock(content, signatureFieldNames),
+                "signatures" => SignatureBlockRenderer.ProcessSignatureBlock(content, signatureFieldNames, cancellationToken),
                 "timeline" => TimelineRenderer.GenerateTimelineSvg(content),
                 _ => mermaidRenderer.RenderToSvg(content)
             };

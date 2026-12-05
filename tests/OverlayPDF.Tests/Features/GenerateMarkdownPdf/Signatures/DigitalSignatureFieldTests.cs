@@ -216,33 +216,31 @@ public sealed class DigitalSignatureFieldTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void Render_InvalidDigitalBlockOrWidget_PreservesExistingDestination(bool invalidWidget)
+    public void Render_InvalidDigitalBlockOrMissingWidget_PreservesExistingDestination(bool missingWidget)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-digital-signatures-");
         try
         {
             var source = Path.Combine(directory.FullName, "source.md");
             var output = Path.Combine(directory.FullName, "output.pdf");
-            var markdown = invalidWidget
+            var markdown = missingWidget
                 ? "```digital-signatures\n| Field | Reviewer |\n| --- | --- |\n| Signature | ... |\n```"
                 : "```digital-signatures\n## Missing table\n```";
             File.WriteAllText(source, markdown);
             File.WriteAllText(output, "previous destination");
+            var stylesheet = Path.Combine(directory.FullName, "layout.css");
+            if (missingWidget)
+                File.WriteAllText(stylesheet, "input { display: none !important; }");
             var options = PdfTestFixtures.CreateOptions() with
             {
-                MarkdownLayout = new()
-                {
-                    DigitalSignatures = invalidWidget
-                        ? new() { WidthPercent = 1, HeightPoints = 75, BorderWidthPoints = 20 }
-                        : new()
-                }
+                MarkdownLayout = new() { StylesheetPath = missingWidget ? stylesheet : null }
             };
 
             Assert.ThrowsExactly<InvalidDataException>(() =>
                 CreateGenerator(options).GeneratePdfFromMarkdown(source, output, PageSize.A4));
 
             Assert.AreEqual("previous destination", File.ReadAllText(output));
-            Assert.HasCount(2, directory.GetFileSystemInfos());
+            Assert.HasCount(missingWidget ? 3 : 2, directory.GetFileSystemInfos());
         }
         finally
         {

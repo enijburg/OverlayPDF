@@ -13,6 +13,10 @@ public sealed class DigitalSignatureFinalizerTests
 {
     [TestMethod]
     [DataRow(100f, 100f, 80f, 50f, 1f, true)]
+    [DataRow(float.NaN, 100f, 80f, 50f, 1f, false)]
+    [DataRow(100f, float.PositiveInfinity, 80f, 50f, 1f, false)]
+    [DataRow(100f, 100f, float.NaN, 50f, 1f, false)]
+    [DataRow(100f, 100f, 80f, float.PositiveInfinity, 1f, false)]
     [DataRow(100f, 100f, 0f, 50f, 0f, false)]
     [DataRow(100f, 100f, 10f, 50f, 5f, false)]
     [DataRow(100f, 100f, 80f, 0f, 0f, false)]

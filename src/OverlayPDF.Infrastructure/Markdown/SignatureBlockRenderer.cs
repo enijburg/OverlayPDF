@@ -13,8 +13,8 @@ public static class SignatureBlockRenderer
     public static string ProcessSignatureBlock(string signaturesText) =>
         ProcessSignatureBlock(signaturesText, new(StringComparer.Ordinal));
 
-    internal static string ProcessSignatureBlock(string signaturesText, HashSet<string> fieldNames) =>
-        ProcessSignatureBlock(signaturesText, fieldNames, null, [], CancellationToken.None);
+    internal static string ProcessSignatureBlock(string signaturesText, HashSet<string> fieldNames, CancellationToken cancellationToken = default) =>
+        ProcessSignatureBlock(signaturesText, fieldNames, null, [], cancellationToken);
 
     internal static string ProcessDigitalSignatureBlock(string signaturesText, HashSet<string> fieldNames,
         DigitalSignatureOptions options, List<string> digitalFieldNames, CancellationToken cancellationToken)

@@ -350,7 +350,7 @@ For certificate-signing workflows, use the same table syntax in a separate `digi
 ```
 ~~~~
 
-Blank or placeholder cells on rows named exactly `Signature` or `Digital Signature` (case-insensitive) become unsigned native PDF signature fields. Other blank cells remain text fields. Filled values remain static text. The original `signatures` fence is unchanged, so both modes can coexist in one document.
+Blank or placeholder cells on rows named exactly `Signature` or `Digital Signature` (case-insensitive) become unsigned native PDF signature fields. Other blank cells remain text fields. Filled values remain static text. Malformed digital-signatures tables and data rows with a different column count from the header are rejected; use leading and trailing pipes to represent empty cells. The original `signatures` fence is unchanged, so both modes can coexist in one document.
 
 Customize the unsigned widgets inside the selected template's `MarkdownLayout` section:
 

@@ -59,7 +59,7 @@ An unsigned signature field is not a digital signature, and its presence says no
 
 ## Implementation and tests
 
-The production code uses the existing iText dependency. Feature tests inspect the serialized field type, absent signature value, unique names, widget page/geometry/appearance, mixed text fields, and preservation of navigation and publication semantics. External signing compatibility should be confirmed with the intended signing application.
+The production code uses the existing iText dependency. Feature tests inspect the serialized field type, absent signature value, unique names, widget page/geometry/appearance, mixed text fields, and preservation of navigation and publication semantics. A test-only signing round trip uses an ephemeral in-memory self-signed certificate to verify that an existing generated field can be signed while retaining the other fields and widget geometry. This verifies cryptographic integrity, not certificate trust or compatibility with every external viewer. External signing compatibility should be confirmed with the intended signing application.
 
 - [iText digital signatures documentation](https://kb.itextpdf.com/itext/digital-signatures)
 - [Adobe digital signatures documentation](https://www.adobe.com/devnet-docs/acrobatetk/tools/DigSig/index.html)
