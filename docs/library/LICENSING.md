@@ -5,7 +5,7 @@ OverlayPDF is licensed under GNU Affero General Public License version 3 (AGPL-3
 ## PDF dependencies
 
 - iText Core 9.8.1.1 and its Bouncy Castle adapter 9.8.1.1 are distributed under iText's AGPL/commercial licensing model. See [the pinned iText source](https://github.com/itext/itext-dotnet/tree/9.8.1.1) and [iText's licensing explanation](https://itextpdf.com/how-buy/AGPLv3-license).
-- pdfHTML 6.3.4 is an iText add-on. See [its source repository](https://github.com/itext/itext-pdfhtml-dotnet) and [package metadata](https://www.nuget.org/packages/itext.pdfhtml/6.3.4).
+- pdfHTML 6.3.4 is an iText add-on under the same dual-licensing model. See [its pinned source](https://github.com/itext/itext-pdfhtml-dotnet/tree/6.3.4) and [package metadata](https://www.nuget.org/packages/itext.pdfhtml/6.3.4).
 - Markdig 1.6.0 uses BSD-2-Clause; see [the pinned license](https://github.com/xoofx/markdig/blob/1.6.0/license.txt).
 - The Microsoft.Extensions and cryptographic dependencies retain their respective upstream licenses and notices. No dependency DLL is repackaged into an OverlayPDF library package; NuGet resolves the declared dependency graph.
 

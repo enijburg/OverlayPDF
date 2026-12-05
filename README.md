@@ -1,6 +1,6 @@
 # OverlayPDF
 
-> Cross-platform .NET 11 command-line tool for applying branded stationery to existing PDFs and generating styled PDFs from Markdown, with native diagrams, fillable signature fields, bookmarks, and safe publication.
+> Cross-platform .NET 11 command-line tool and reusable library for applying branded stationery to existing PDFs and generating styled PDFs from Markdown, with native diagrams, fillable signature fields, bookmarks, and safe publication.
 
 [![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![iText](https://img.shields.io/badge/iText-9.8.1.1-0077C8)](https://itextpdf.com/)
@@ -17,10 +17,10 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Usage](#usage)
-- [Use as a .NET library](#use-as-a-net-library)
   - [Document composition](#document-composition)
   - [Document metadata](#document-metadata)
   - [Cooperative cancellation](#cooperative-cancellation)
+- [Use as a .NET library](#use-as-a-net-library)
 - [Configuration](#configuration)
   - [Template authoring and validation](#template-authoring-and-validation)
 - [Markdown Support](#markdown-support)
@@ -40,6 +40,7 @@
   - [Validation baseline](#validation-baseline)
   - [Visual PDF regression testing](#visual-pdf-regression-testing)
   - [Linux and WSL validation](#linux-and-wsl-validation)
+  - [Library package validation](#library-package-validation)
   - [Coverage and performance](#coverage-and-performance)
 - [Roadmap](#roadmap)
 - [Acknowledgements](#acknowledgements)

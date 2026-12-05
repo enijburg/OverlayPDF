@@ -105,6 +105,10 @@ try {
     <add key="overlay-local" value="$feed" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
+  <auditSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </auditSources>
   <packageSourceMapping>
     <packageSource key="overlay-local"><package pattern="OverlayPDF.*" /></packageSource>
     <packageSource key="nuget.org"><package pattern="*" /></packageSource>
