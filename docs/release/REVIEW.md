@@ -55,59 +55,14 @@ The [evidence export commands](#export-the-review-evidence) below produce a smal
 
 ## Export the review evidence
 
-On Windows with PowerShell 7, select the two actual validated release directories (replace the paths below with the directories printed by validation). Only use archives produced by the trusted local build.
+On Windows with PowerShell 7, after both final-version validation runs succeed:
 
 ```powershell
-$windows = 'C:\git\OverlayPDF\artifacts\validation\<windows-run>\release'
-$linux = 'C:\git\OverlayPDF\artifacts\wsl-validation\<wsl-run>\validation\<linux-run>\release'
-$win = Get-Content (Join-Path $windows 'release-manifest.json') -Raw | ConvertFrom-Json
-$lin = Get-Content (Join-Path $linux 'release-manifest.json') -Raw | ConvertFrom-Json
-if ($win.version -cne '1.0.0' -or $lin.version -cne $win.version -or
-    $lin.revision -cne $win.revision -or $win.nativeRuntimeIdentifier -cne 'win-x64' -or
-    $lin.nativeRuntimeIdentifier -cne 'linux-x64') {
-    throw 'Release candidates must be the same final version and revision.'
-}
-$evidence = Join-Path (Get-Location) ('artifacts/review-' + $win.revision.Substring(0, 12))
-if (Test-Path $evidence) { throw 'Evidence output already exists.' }
-foreach ($candidate in @($windows, $linux)) {
-    $manifest = Get-Content (Join-Path $candidate 'release-manifest.json') -Raw | ConvertFrom-Json
-    $destination = Join-Path $evidence $manifest.nativeRuntimeIdentifier
-    New-Item -ItemType Directory -Path $destination -Force | Out-Null
-    foreach ($artifact in $manifest.artifacts) {
-        $path = Join-Path $candidate $artifact.name
-        if ((Get-Item -LiteralPath $path).Length -ne $artifact.bytes -or
-            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $artifact.sha256) {
-            throw "Artifact integrity check failed: $path"
-        }
-    }
-    foreach ($name in @('release-manifest.json', 'SHA256SUMS', 'revision.txt',
-        'library-dependencies.json', 'OverlayPDF.Tool.1.0.0.third-party.zip')) {
-        Copy-Item -LiteralPath (Join-Path $candidate $name) -Destination $destination
-    }
-    if ($manifest.nativeRuntimeIdentifier -eq 'win-x64') {
-        $archive = Join-Path $candidate 'OverlayPDF.1.0.0.win-x64.zip'
-        $zip = [IO.Compression.ZipFile]::OpenRead($archive)
-        try {
-            foreach ($entry in $zip.Entries) {
-                if ($entry.FullName -notlike 'third-party/*' -or -not $entry.Name) { continue }
-                $target = Join-Path $destination $entry.FullName
-                New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($target)) -Force | Out-Null
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
-            }
-        }
-        finally { $zip.Dispose() }
-    }
-    else {
-        & tar -xzf (Join-Path $candidate 'OverlayPDF.1.0.0.linux-x64.tar.gz') -C $destination ./third-party
-        if ($LASTEXITCODE -ne 0) { throw 'Linux notice extraction failed.' }
-    }
-    if (-not (Test-Path (Join-Path $destination 'third-party/dependency-inventory.json'))) {
-        throw 'Missing native dependency inventory.'
-    }
-}
-$reviewZip = $evidence + '.zip'
-[IO.Compression.ZipFile]::CreateFromDirectory($evidence, $reviewZip)
-Write-Host "Release review evidence: $reviewZip"
+.\scripts\Export-ReleaseReview.ps1
 ```
 
-The commands verify the artifact sizes and hashes recorded in the supplied manifests. They do not authenticate the manifests, execute binaries, alter the candidates, or approve any license. Review apphost notices and sample PDFs separately. No external publication is performed.
+The exporter selects the most recent matching native Windows and WSL release candidate for the current committed revision and version. It reads only the existing trusted local build artifacts and verifies the artifact sizes and hashes recorded in their manifests. It does not rebuild, install, execute or modify the candidates. Upload the resulting ZIP under artifacts/release-review for the dependency review. It contains both manifests, checksums, library package-consumer inventories, tool notices, extracted native notices and available validation summaries. It does not include executable archives.
+
+For manually selected matching candidates, pass `-WindowsRelease` and `-LinuxRelease` with the paths to their release directories. Use `-OutputFile` to choose a new ZIP path. The current version and exact committed revision must match both manifests. No existing evidence ZIP is overwritten. The exporter assumes trusted locally generated archives, not arbitrary external downloads; it does not authenticate the manifests.
+
+Retain the complete validation reports, apphost pack notices and representative generated PDF metadata separately. The export is evidence collection, not an approved licensing audit. No external publication is performed.

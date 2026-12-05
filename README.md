@@ -265,7 +265,7 @@ Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellat
 
 ## Use as a .NET library
 
-Build and validate the three preview NuGet packages from a clean committed checkout:
+Build and validate the three version-aligned NuGet packages from a clean committed checkout:
 
 ```powershell
 ./scripts/Build-LibraryPackages.ps1 -OutputDirectory artifacts/packages/1.0.0
