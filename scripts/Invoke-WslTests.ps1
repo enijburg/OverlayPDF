@@ -4,6 +4,7 @@ param(
     [ValidateNotNullOrEmpty()][string] $Distribution = 'Ubuntu-24.04',
     [string] $RepositoryPath,
     [switch] $IncludeVisualRegression,
+    [switch] $IncludePackages,
     [switch] $NoProgress,
     [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release',
     [ValidateRange(95, 100)][double] $MinimumLineCoverage = 95,
@@ -68,7 +69,8 @@ try {
     Write-Host "WSL reports: $report"
     $visual = if ($IncludeVisualRegression) { 'true' } else { 'false' }
     $noProgressFlag = if ($NoProgress) { 'true' } else { 'false' }
-    & wsl.exe @wslArguments --exec bash "$linuxRoot/scripts/Invoke-WslValidation.sh" $linuxBundle $linuxReport $revision $Configuration $line $branch $visual $noProgressFlag
+    $packages = if ($IncludePackages) { 'true' } else { 'false' }
+    & wsl.exe @wslArguments --exec bash "$linuxRoot/scripts/Invoke-WslValidation.sh" $linuxBundle $linuxReport $revision $Configuration $line $branch $visual $noProgressFlag $packages
     if ($LASTEXITCODE -ne 0) { throw "Linux validation failed with exit code $LASTEXITCODE. Reports: $report" }
     Write-Host 'WSL validation summary: PASSED'
 }

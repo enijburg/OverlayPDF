@@ -4,6 +4,7 @@ param(
     [switch] $SkipPull,
     [switch] $ApplyFormat,
     [switch] $IncludePublish,
+    [switch] $IncludePackages,
     [switch] $IncludeWsl,
     [switch] $IncludeVisualRegression,
     [ValidateNotNullOrEmpty()][string] $WslDistribution = 'Ubuntu-24.04',
@@ -51,6 +52,10 @@ Add-Step 'test' 'dotnet' $testArguments
 if ($IncludePublish) {
     Add-Step 'publish' 'dotnet' @('publish', 'src/OverlayPDF/OverlayPDF.csproj', '-c', $Configuration, '--no-restore', '-o', (Join-Path $logRoot 'publish'))
 }
+if ($IncludePackages) {
+    Add-Step 'packages' 'pwsh' @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Build-LibraryPackages.ps1'),
+        '-Configuration', $Configuration, '-OutputDirectory', (Join-Path $logRoot 'packages'))
+}
 if ($IncludeVisualRegression) {
     $python = if ($IsWindows) { 'python' } else { 'python3' }
     Add-Step 'visual-harness' $python @('-m', 'unittest', 'discover', '-s', (Join-Path $PSScriptRoot 'visual-regression'), '-p', 'test_*.py', '-v')
@@ -64,6 +69,7 @@ if ($IncludeWsl) {
         '-MinimumLineCoverage', $MinimumLineCoverage.ToString($invariant),
         '-MinimumBranchCoverage', $MinimumBranchCoverage.ToString($invariant), '-NoProgress')
     if ($IncludeVisualRegression) { $wslArguments += '-IncludeVisualRegression' }
+    if ($IncludePackages) { $wslArguments += '-IncludePackages' }
     if (-not [string]::IsNullOrWhiteSpace($WslRepositoryPath)) {
         $wslArguments += @('-RepositoryPath', $WslRepositoryPath)
     }

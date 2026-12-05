@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>OverlayPDF.Application</PackageId>
+    <Description>Typed document rendering and composition use cases for OverlayPDF.</Description>
   </PropertyGroup>
+  <Import Project="../LibraryPackaging.props" />
   <ItemGroup>
     <ProjectReference Include="../OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
   </ItemGroup>
