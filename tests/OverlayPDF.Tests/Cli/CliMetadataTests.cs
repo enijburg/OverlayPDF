@@ -173,7 +173,7 @@ public sealed class CliMetadataTests
             if (withXmp)
             {
                 Assert.IsNotNull(metadata);
-                Assert.AreEqual("Original copyright", metadata.GetPropertyString(XMPConst.NS_XMP_RIGHTS, "WebStatement"));
+                Assert.AreEqual("https://example.com/copyright", metadata.GetPropertyString(XMPConst.NS_XMP_RIGHTS, "WebStatement"));
                 Assert.AreEqual(policy != PdfMetadataPolicy.Replace, metadata.DoesPropertyExist(XMPConst.NS_DC, "title"));
                 Assert.AreEqual(policy != PdfMetadataPolicy.Replace, metadata.DoesPropertyExist(XMPConst.NS_DC, "description"));
                 Assert.AreEqual(1, metadata.CountArrayItems(XMPConst.NS_DC, "creator"));
@@ -246,7 +246,7 @@ public sealed class CliMetadataTests
         if (withXmp)
         {
             var metadata = XMPMetaFactory.Create();
-            metadata.SetProperty(XMPConst.NS_XMP_RIGHTS, "WebStatement", "Original copyright");
+            metadata.SetProperty(XMPConst.NS_XMP_RIGHTS, "WebStatement", "https://example.com/copyright");
             document.SetXmpMetadata(metadata);
         }
     }

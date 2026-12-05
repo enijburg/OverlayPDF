@@ -68,7 +68,9 @@ public sealed class PdfMetadataWriterTests
     public void Apply_NewPdf_WritesInfoAndOptionalXmp(bool writeXmp)
     {
         using MemoryStream stream = new();
-        using (var document = new PdfDocument(new PdfWriter(stream).SetCloseStream(false)))
+        using var writer = new PdfWriter(stream);
+        writer.SetCloseStream(false);
+        using (var document = new PdfDocument(writer))
         {
             document.AddNewPage();
             PdfMetadataWriter.Apply(document, new()
@@ -110,7 +112,9 @@ public sealed class PdfMetadataWriterTests
     public void Apply_Pdf20_UsesXmpWithoutExplicitCreationFlag()
     {
         using MemoryStream stream = new();
-        using (var document = new PdfDocument(new PdfWriter(stream, new WriterProperties().SetPdfVersion(PdfVersion.PDF_2_0)).SetCloseStream(false)))
+        using var writer = new PdfWriter(stream, new WriterProperties().SetPdfVersion(PdfVersion.PDF_2_0));
+        writer.SetCloseStream(false);
+        using (var document = new PdfDocument(writer))
         {
             document.AddNewPage();
             PdfMetadataWriter.Apply(document, new() { Title = "PDF 2.0 title" }, CancellationToken.None);
@@ -121,6 +125,55 @@ public sealed class PdfMetadataWriterTests
         var metadata = result.GetXmpMetadata();
         Assert.IsNotNull(metadata);
         Assert.AreEqual("PDF 2.0 title", metadata.GetLocalizedText(XMPConst.NS_DC, "title", null, XMPConst.X_DEFAULT).GetValue());
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Apply_ReplaceWithNoValues_ClearsDescriptiveMetadataOnly(bool writeXmp)
+    {
+        using MemoryStream stream = new();
+        using var writer = new PdfWriter(stream);
+        writer.SetCloseStream(false);
+        using (var document = new PdfDocument(writer))
+        {
+            document.AddNewPage();
+            var info = document.GetDocumentInfo();
+            info.SetTitle("Old title").SetAuthor("Old author").SetSubject("Old subject")
+                .SetKeywords("old keywords").SetCreator("Original creator");
+            info.SetMoreInfo("Project", "Keep this value");
+            if (writeXmp)
+            {
+                var metadata = XMPMetaFactory.Create();
+                metadata.SetLocalizedText(XMPConst.NS_DC, "title", XMPConst.X_DEFAULT, XMPConst.X_DEFAULT, "Old title");
+                metadata.SetProperty(XMPConst.NS_PDF, "Keywords", "old keywords");
+                document.SetXmpMetadata(metadata);
+            }
+
+            PdfMetadataWriter.Apply(document, new() { Policy = PdfMetadataPolicy.Replace }, CancellationToken.None);
+        }
+
+        stream.Position = 0;
+        using var result = new PdfDocument(new PdfReader(stream));
+        var finalInfo = result.GetDocumentInfo();
+        Assert.IsNull(finalInfo.GetTitle());
+        Assert.IsNull(finalInfo.GetAuthor());
+        Assert.IsNull(finalInfo.GetSubject());
+        Assert.IsNull(finalInfo.GetKeywords());
+        Assert.AreEqual("Original creator", finalInfo.GetCreator());
+        Assert.AreEqual("Keep this value", finalInfo.GetMoreInfo("Project"));
+        var finalMetadata = result.GetXmpMetadata();
+        if (writeXmp)
+        {
+            Assert.IsNotNull(finalMetadata);
+            Assert.IsFalse(finalMetadata.DoesPropertyExist(XMPConst.NS_DC, "title"));
+            Assert.IsFalse(finalMetadata.DoesPropertyExist(XMPConst.NS_DC, "creator"));
+            Assert.IsFalse(finalMetadata.DoesPropertyExist(XMPConst.NS_DC, "description"));
+            Assert.IsFalse(finalMetadata.DoesPropertyExist(XMPConst.NS_DC, "subject"));
+            Assert.IsFalse(finalMetadata.DoesPropertyExist(XMPConst.NS_PDF, "Keywords"));
+        }
+        else
+            Assert.IsNull(finalMetadata);
     }
 
     [TestMethod]

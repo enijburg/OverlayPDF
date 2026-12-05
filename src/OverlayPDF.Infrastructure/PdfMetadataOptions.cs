@@ -32,7 +32,7 @@ public sealed record PdfMetadataOptions
     public Dictionary<string, string> CustomProperties { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal bool HasConfiguredValues =>
-        Title is not null || Author is not null || Subject is not null || Keywords is not null || CustomProperties.Count > 0;
+        Title is not null || Author is not null || Subject is not null || Keywords is not null || CustomProperties is { Count: > 0 };
 
     internal bool RequiresApplication => Policy != PdfMetadataPolicy.Preserve &&
         (Policy == PdfMetadataPolicy.Replace || HasConfiguredValues || WriteXmp);
@@ -41,6 +41,8 @@ public sealed record PdfMetadataOptions
     {
         if (!Enum.IsDefined(Policy))
             throw new InvalidOperationException("Unknown PDF metadata policy.");
+        if (CustomProperties is null)
+            throw new InvalidOperationException("CustomProperties must be a collection of named values.");
 
         if (Policy == PdfMetadataPolicy.Preserve && (HasConfiguredValues || WriteXmp))
             throw new InvalidOperationException("The Preserve metadata policy cannot be combined with metadata overrides or XMP creation.");

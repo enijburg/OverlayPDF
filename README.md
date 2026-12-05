@@ -18,6 +18,7 @@
   - [Installation](#installation)
   - [Usage](#usage)
   - [Document composition](#document-composition)
+  - [Document metadata](#document-metadata)
   - [Cooperative cancellation](#cooperative-cancellation)
 - [Configuration](#configuration)
 - [Markdown Support](#markdown-support)
@@ -137,6 +138,10 @@ dotnet OverlayPDF.dll --list-templates --config "configs/brand.json"
 | `-c`, `--config FILE.json` | Load an explicit JSON configuration instead of the default host configuration |
 | `--overwrite` | Replace existing output only after successful rendering and PDF validation (legacy default) |
 | `--no-overwrite` | Reject an existing destination, including one created during rendering; exit code 6 |
+| `--title`, `--author`, `--subject`, `--keywords` | Override the final document's descriptive metadata. |
+| `--metadata-policy` | Select `merge`, `preserve` or `replace`. |
+| `--xmp`, `--no-xmp` | Override the optional creation of XMP metadata; neither removes an existing packet. |
+| `--property NAME=VALUE` | Add or override a custom document property; repeatable. |
 | `--list-templates` | Print configured stationery names and default selection without opening documents or templates. May only be combined with `--config`. |
 | `-h`, `--help` | Show usage |
 
@@ -193,6 +198,52 @@ Ordinary local links and bookmark destinations are remapped to the copied pages,
 Composition is page-oriented, not lossless catalog merging. It does not preserve every document-level feature (for example embedded attachments, document JavaScript, document-level metadata, logical tag trees, or PDF/A/PDF/UA conformance). Encrypted, signed and certified inputs, XFA/calculation-order forms, field actions/locks, unsupported outline actions and broken/chained local links are rejected rather than silently misdirecting navigation or changing signing semantics. Validate any specialized PDF workflow separately.
 
 All source files remain unchanged. The final destination is published atomically only after successful assembly and validation, with the same overwrite and cooperative cancellation contract as single-document rendering.
+
+### Document metadata
+
+Configure the final document's title, author, subject, keywords and custom properties in the selected template (including `no_template`):
+
+```json
+{
+  "Metadata": {
+    "Policy": "Merge",
+    "Title": "Project report",
+    "Author": "Engineering",
+    "Subject": "Project documentation",
+    "Keywords": "report; engineering",
+    "WriteXmp": true,
+    "CustomProperties": {
+      "ProjectCode": "P-42",
+      "Classification": "Internal"
+    }
+  }
+}
+```
+
+All fields are optional. Without metadata configuration the existing rendering behavior is unchanged, including the PDF library's normal producer, date and XMP handling.
+
+| Policy | Effect |
+|---|---|
+| `Merge` (default) | Update supplied descriptive fields and custom properties; keep unspecified metadata. |
+| `Preserve` | Do not explicitly modify metadata. Cannot be combined with configured values or a request to create XMP. |
+| `Replace` | Replace title, author, subject and keywords; remove these four fields when omitted. Other Info properties and unrelated XMP namespaces remain intact. Custom properties are still merged. |
+
+For stamped PDFs these policies apply to the existing document metadata. Generated Markdown documents and composed PDFs use their own final document metadata; composition does not inherit or combine the input documents' metadata.
+
+`WriteXmp` defaults to false. When true, the renderer creates an XMP packet if needed. If XMP already exists, or PDF 2.0 requires it, configured descriptive values are synchronized with the information dictionary irrespective of the creation flag. Title and subject overrides replace the respective localized text properties. Authors and keywords replace their respective arrays rather than retaining stale entries; separate individual authors and keywords with semicolons (commas and vertical bars are also recognized). Custom properties are written to the Info dictionary and, when XMP is available, the explicitly configured custom properties are also written into the OverlayPDF namespace `https://github.com/enijburg/OverlayPDF/ns/metadata/1.0/`. PDF 2.0 viewers use XMP for standard descriptive metadata.
+
+Use at most 64 custom properties. Names must start with an ASCII letter, contain only ASCII letters, digits, hyphens or underscores, and be no longer than 64 characters. Reserved Info keys (including Title, Author, Subject, Keywords, Creator, Producer, CreationDate, ModDate and Trapped) cannot be set as custom properties. Configured values must be non-blank XML-valid strings of at most 4,096 characters.
+
+Override configuration at invocation time:
+
+```bash
+dotnet OverlayPDF.dll --no-template -o report.pdf --title "Annual report" --author "Engineering" --xmp --property ProjectCode=P-42 report.md
+dotnet OverlayPDF.dll --compose --no-template -o combined.pdf --metadata-policy replace --title "Complete agreement" --property Classification=Internal agreement.md appendix.pdf
+```
+
+CLI overrides win over corresponding configured properties; custom properties merge by case-insensitive configuration key. `--no-xmp` disables the request to create a new packet, not existing XMP synchronization or PDF 2.0 requirements. Duplicate metadata arguments and malformed property assignments are rejected.
+
+Metadata is applied within final staged publication, not to the sources or composition intermediates. Existing signed/certified PDF modification restrictions still apply. These controls are descriptive metadata editing, **not metadata sanitization, redaction, anonymization or PDF/A/PDF/UA validation**. Other XMP properties, source-page metadata and attachments are not scrubbed. The library may update producer and modification dates; Preserve does not guarantee byte-for-byte identical metadata.
 
 ### Cooperative cancellation
 
@@ -609,14 +660,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #22](https://github.com/enijburg/OverlayPDF/pull/22), commit [fb551be](https://github.com/enijburg/OverlayPDF/commit/fb551be5adcca914cf7a57c6943ee5b07c30478b), merged into main on 2026-12-05 as `a7ab787`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #23](https://github.com/enijburg/OverlayPDF/pull/23), commit [9bb4c78](https://github.com/enijburg/OverlayPDF/commit/9bb4c7823d01fb49dcf35ccd289b252f7807c7e7), merged into main on 2026-12-05 as `91e7f7b`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 494/494 | 494/494 | All |
+| Tests passed | 526/526 | 526/526 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.83% | 96.83% | 95% |
-| Branch coverage | 93.65% | 93.58% | 90% |
+| Line coverage | 96.02% | 96.02% | 95% |
+| Branch coverage | 91.61% | 91.55% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -702,7 +753,8 @@ Completed milestones and planned engineering work:
 | CLI usability | Complete ([PR #20](https://github.com/enijburg/OverlayPDF/pull/20)); 411 tests passed on Windows and WSL, with successful visual regression |
 | Document structure | Complete ([PR #21](https://github.com/enijburg/OverlayPDF/pull/21)); 446 tests passed on Windows and WSL, with successful visual regression |
 | Native digital signature fields | Complete ([PR #22](https://github.com/enijburg/OverlayPDF/pull/22)); 494 tests passed on Windows and WSL, including signing round trip and visual regression |
-| Ordered document composition | Implemented on feature branch; validation pending |
+| Ordered document composition | Complete ([PR #23](https://github.com/enijburg/OverlayPDF/pull/23)); 526 tests passed on Windows and WSL, with successful visual regression |
+| PDF metadata and XMP | Implemented on feature branch; validation pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 
