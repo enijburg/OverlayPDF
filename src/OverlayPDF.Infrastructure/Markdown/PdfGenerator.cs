@@ -344,7 +344,7 @@ public partial class PdfGenerator(IOptions<PdfOverlayOptions> options, MarkdownP
         createFontProvider?.Stop();
 
         using var standardFonts = PerformanceDiagnostics.StartPhase("pdf.register-standard-fonts");
-        fontProvider.AddStandardPdfFonts();
+        StandardFontRegistration.AddTo(fontProvider, cancellationToken);
         standardFonts?.Stop();
 
         using var customFonts = PerformanceDiagnostics.StartPhase("pdf.register-custom-fonts");
