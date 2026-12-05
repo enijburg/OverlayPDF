@@ -69,7 +69,8 @@ try {
             }
             $dependencies = @($metadata.SelectNodes(".//*[local-name()='dependency']"))
             $actual = @($dependencies | Where-Object { $_.id -like 'OverlayPDF.*' } | ForEach-Object id | Sort-Object -Unique)
-            if (Compare-Object @($package.Dependencies | Sort-Object) $actual) {
+            $expected = @($package.Dependencies | Sort-Object)
+            if (($expected -join '|') -cne ($actual -join '|')) {
                 throw "Incorrect OverlayPDF package dependency graph: $file"
             }
             foreach ($dependency in $dependencies | Where-Object { $_.id -like 'OverlayPDF.*' }) {
@@ -90,6 +91,7 @@ try {
     # NuGet cache and source mapping ensure an existing package cannot hide a broken pack.
     Copy-Item (Join-Path $PSScriptRoot 'package-smoke/Consumer.csproj.template') (Join-Path $work 'Consumer.csproj')
     Copy-Item (Join-Path $PSScriptRoot 'package-smoke/Program.cs') (Join-Path $work 'Program.cs')
+    Copy-Item (Join-Path $root 'global.json') (Join-Path $work 'global.json')
     $consumer = Join-Path $work 'Consumer.csproj'
     (Get-Content -LiteralPath $consumer -Raw).Replace('__PACKAGE_VERSION__', $Version) |
         Set-Content -LiteralPath $consumer -Encoding utf8
@@ -121,6 +123,11 @@ try {
                 throw "Consumer did not resolve the expected NuGet package: $key"
             }
         }
+        $inventory = @($assets.libraries.Keys | Sort-Object)
+        if (@($inventory | Where-Object { $_ -like 'Newtonsoft.Json/*' -or $_ -like 'OverlayPDF/*' }).Count -gt 0) {
+            throw 'Unexpected legacy JSON dependency or CLI assembly in the package consumer graph.'
+        }
+        ConvertTo-Json -InputObject $inventory | Set-Content -LiteralPath (Join-Path $OutputDirectory 'dependency-inventory.json') -Encoding utf8
         & dotnet run --project $consumer -c $Configuration --no-restore -- (Join-Path $OutputDirectory 'consumer-output')
         if ($LASTEXITCODE -ne 0) { throw 'Package consumer smoke test failed.' }
     }

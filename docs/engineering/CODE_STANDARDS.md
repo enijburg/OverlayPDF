@@ -4,7 +4,7 @@ Adapted from the InvoiceBuddy development branch: .NET 11, C# 15, centrally mana
 
 ## Mandatory gates
 
-Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report and mandatory coverage gates (at least 95% lines and 90% branches), and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes. Logs are retained under artifacts/validation.
+Run `pwsh ./scripts/Invoke-Validation.ps1`. The gate records the revision and SDK, restores with transitive vulnerability auditing, lists vulnerabilities, verifies formatting, builds, runs native MTP tests with a nonempty TRX report and mandatory coverage gates (at least 95% lines and 90% branches), and checks staged and unstaged diffs. Use `-IncludePublish` for deployment changes and `-IncludePackages` for library API or package changes; the latter also works with WSL validation and requires a clean committed tree. Logs are retained under artifacts/validation.
 
 Interactive validation uses the shared repository convention of numbered stages, a live spinner and elapsed time, with coloured terminal results. Use `-NoProgress` for plain, non-animated output; redirected output and unsupported console hosts use plain output automatically. The Windows wrapper accepts `-NoProgress` for standalone WSL validation, and nested WSL execution uses plain output in the parent step log. Commands continue to run in the original runspace and retain their existing logs and exit-code checks.
 
@@ -17,6 +17,8 @@ Apply the error-level IDE0005, IDE0090, IDE0300–IDE0306, IDE0130, IDE0161, CA1
 XML documentation generation is enabled for both projects so IDE0005 also runs during compilation. Production API documentation remains subject to CS1591. The test project explicitly exempts CS1591 only, since test methods describe behavior through their names and do not form a published API. All other compiler and analyzer diagnostics remain subject to the existing quality rules.
 
 The project boundary and source syntax guards enforce the four production assemblies and test assembly, the reviewed dependency graph, test-only Roslyn usage, namespace ownership and absence of null-forgiving operators in production. Domain and Application reference no third-party packages; CLI code must not use iText or Markdig. See [architecture](ARCHITECTURE.md). The application remains portable; Windows/WPF, strong-name signing and InvoiceBuddy-specific financial constraints are deliberately omitted.
+
+Keep the documented client facade and typed commands as the preferred integration surface; do not couple consumers to the CLI or introduce rendering-library types in facade signatures. Snapshot mutable configuration, share the DI composition root, retain source-generated logging and forward cancellation. Pack the existing three library layers with one version, declared NuGet dependencies, AGPL metadata, documentation and source revision; validate by restoring and running a package-only consumer in an isolated cache. Do not publish externally without explicit authorization. Review license and corresponding-source obligations before release.
 
 PDF dependencies remain at their existing compatible versions pending restore/audit and regression validation. Do not introduce unverified package upgrades. The migration is not complete until build, format, audit, tests and publish pass.
 

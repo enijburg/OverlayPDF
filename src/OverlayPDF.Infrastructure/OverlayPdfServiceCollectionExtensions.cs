@@ -32,8 +32,8 @@ public static class OverlayPdfServiceCollectionExtensions
         services.AddSingleton(Options.Create(snapshot));
         services.TryAddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.TryAddSingleton(typeof(ILogger<>), typeof(Logger<>));
-        services.AddSingleton<MermaidRenderer>();
-        services.AddSingleton<MarkdownProcessor>();
+        services.AddTransient<MermaidRenderer>();
+        services.AddTransient<MarkdownProcessor>();
         services.AddTransient<IMarkdownPdfRenderer, PdfGenerator>();
         services.AddTransient<IExistingPdfRenderer, PdfMerger>();
         services.AddTransient<ICompositionPdfRenderer, PdfDocumentComposer>();

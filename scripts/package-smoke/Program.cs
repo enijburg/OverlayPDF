@@ -1,9 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using OverlayPDF;
 using OverlayPDF.Application;
-using OverlayPDF.Application.ComposeDocuments;
-using OverlayPDF.Application.GenerateMarkdownPdf;
-using OverlayPDF.Application.StampExistingPdf;
 using OverlayPDF.Domain;
 
 if (args.Length != 1)
@@ -74,12 +71,13 @@ catch (OperationCanceledException ex) when (ex.CancellationToken == cancelled.To
         throw new InvalidDataException("Cancelled generation published an output.");
 }
 
-foreach (var output in new[] { stationeryPdf, standalone, branded, stamped, composed })
+string[] outputs = [stationeryPdf, standalone, branded, stamped, composed];
+Span<byte> prefix = stackalloc byte[5];
+foreach (var output in outputs)
 {
     using var stream = File.OpenRead(output);
-    byte[] prefix = new byte[5];
     stream.ReadExactly(prefix);
-    if (!prefix.AsSpan().SequenceEqual("%PDF-"u8))
+    if (!prefix.SequenceEqual("%PDF-"u8))
         throw new InvalidDataException($"Invalid PDF header: {output}");
 }
 

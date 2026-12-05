@@ -17,6 +17,7 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Usage](#usage)
+- [Use as a .NET library](#use-as-a-net-library)
   - [Document composition](#document-composition)
   - [Document metadata](#document-metadata)
   - [Cooperative cancellation](#cooperative-cancellation)
@@ -254,6 +255,37 @@ Press Ctrl+C (or Ctrl+Break where supported by the console) to request cancellat
 > **Tip:** Create a desktop shortcut to `OverlayPDF.exe` and drag-and-drop PDF or Markdown files onto it for quick processing.
 
 ---
+
+## Use as a .NET library
+
+Build and validate the three preview NuGet packages from a clean committed checkout:
+
+```powershell
+./scripts/Build-LibraryPackages.ps1 -Version 1.0.0-preview.1 -OutputDirectory artifacts/packages/preview
+```
+
+Add the resulting directory as a local NuGet feed, and reference `OverlayPDF.Library` version `1.0.0-preview.1` from a .NET 11 project. NuGet resolves the Application and Domain packages. No CLI process, generic host or appsettings file is required.
+
+```csharp
+using OverlayPDF;
+using OverlayPDF.Domain;
+
+var client = OverlayPdfClient.Create(new PdfOverlayOptions
+{
+    TemplateDirectory = "",
+    FirstPageTemplate = "",
+    ContinuationPageTemplate = "",
+    DefaultFontFamily = "Helvetica"
+});
+
+client.GenerateMarkdown(new(
+    DocumentInput.Create("report.md"),
+    PdfOutput.Create("report.pdf", overwriteExisting: false)));
+```
+
+The same client supports stationery stamping, ordered composition and template preflight. Host applications can call `services.AddOverlayPdf(options)` and resolve a transient `OverlayPdfClient`. The library preserves cancellation, typed commands and atomic output publication, and propagates exceptions rather than returning CLI exit codes.
+
+See the [library usage and API contract](docs/library/USAGE.md) and [licensing notes](docs/library/LICENSING.md). Packages retain AGPLv3; do not assume that packaging, a proprietary iText license or dependency injection removes OverlayPDF's own license obligations. The package script validates a fresh package-only consumer and produces a corresponding-source archive; it does not push packages or publish a release.
 
 ## Configuration
 
@@ -763,14 +795,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #25](https://github.com/enijburg/OverlayPDF/pull/25), commit [cf85fa0](https://github.com/enijburg/OverlayPDF/commit/cf85fa0b492913326a8cbf8fcae91539167bd3d9), merged into main on 2026-12-05 as `e054562`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #26](https://github.com/enijburg/OverlayPDF/pull/26), commit [6cd4385](https://github.com/enijburg/OverlayPDF/commit/6cd438558d48ad465d760098477cd14e65748ddc), merged into main on 2026-12-05 as `a5f2233`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 654/654 | 654/654 | All |
+| Tests passed | 696/696 | 696/696 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.82% | 96.82% | 95% |
-| Branch coverage | 92.82% | 92.78% | 90% |
+| Line coverage | 96.87% | 96.87% | 95% |
+| Branch coverage | 92.67% | 92.63% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -813,6 +845,17 @@ pwsh ./scripts/Invoke-WslTests.ps1 -Distribution Ubuntu-24.04 -RepositoryPath /m
 The wrapper validates the exact Windows Git revision in a temporary native Linux filesystem checkout created from a local Git bundle. No GitHub authentication or remote clone is needed; NuGet restore still needs the configured package sources. Windows and Linux never share build intermediates. Linux runs the same mandatory coverage and security gates, including publication. The wrapper rejects a dirty working tree and does not change Windows source files. Linux reports are copied to `artifacts/wsl-validation`; the temporary checkout and bundle are removed after the run. Published files copied back to Windows are validation artifacts, not Linux deployment packages.
 
 For a native Linux checkout, use `pwsh ./scripts/Invoke-Validation.ps1 -IncludePublish` directly. Linux coverage and portability require local verification; they are not inferred from Windows results.
+
+### Library package validation
+
+From a clean committed checkout, include the optional package gate when changing the API or packaging:
+
+```powershell
+./scripts/Invoke-Validation.ps1 -IncludePublish -IncludePackages
+./scripts/Invoke-WslTests.ps1 -IncludeVisualRegression -IncludePackages
+```
+
+The gate packages the three library assemblies, inspects manifests and contents, restores and runs a separate .NET 11 package-only consumer, records its dependency inventory and archives the exact committed source. It uses an isolated NuGet cache and requires access to the configured public dependency source. Package artifacts and consumer output are retained beneath the validation report. No public publication is performed. Ordinary validation retains the existing test and coverage gates without an obligatory package restore.
 
 ### Coverage and performance
 
@@ -859,8 +902,8 @@ Completed milestones and planned engineering work:
 | Ordered document composition | Complete ([PR #23](https://github.com/enijburg/OverlayPDF/pull/23)); 526 tests passed on Windows and WSL, with successful visual regression |
 | PDF metadata and XMP | Complete ([PR #24](https://github.com/enijburg/OverlayPDF/pull/24)); 550 tests passed on Windows and WSL, with successful visual regression |
 | Extended native Mermaid support | Complete ([PR #25](https://github.com/enijburg/OverlayPDF/pull/25)); 654 tests passed on Windows and WSL, with successful visual regression |
-| Template authoring and validation | Implemented on feature branch; validation pending |
-| Reusable rendering library distribution | Planned |
+| Template authoring and validation | Complete ([PR #26](https://github.com/enijburg/OverlayPDF/pull/26)); 696 tests passed on Windows and WSL, with successful visual regression |
+| Reusable rendering library distribution | Implemented on feature branch; validation pending |
 | Versioned application release packaging | Planned |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
@@ -886,7 +929,7 @@ Retain the existing benchmark tooling for targeted regression investigations. Pr
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE). iText is dual-licensed under AGPL/commercial terms; see [library licensing](docs/library/LICENSING.md) before integrating or distributing binaries.
 
 ## Author
 

@@ -20,7 +20,7 @@ flowchart TD
     Tests --> Domain
 ```
 
-Arrows indicate compile-time dependencies. Domain and Application have no external package references. Application knows rendering ports, not implementations. The CLI composes the services and translates configuration/argument/processing errors into the existing exit codes. Infrastructure implements the rendering ports and owns iText, Markdig, logging adapters, filesystem staging, PDF-specific options and template composition. No other production assembly uses iText or Markdig directly. The renderer and options types retain their original C# namespaces through the Infrastructure project's explicit root namespace; their assembly identity changes. The executable remains named OverlayPDF.
+Arrows indicate compile-time dependencies. Domain and Application have no external package references. Application knows rendering ports, not implementations. The CLI composes the services and translates configuration/argument/processing errors into the existing exit codes. Infrastructure implements the rendering ports and owns iText, Markdig, logging adapters, filesystem staging, PDF-specific options and template composition. No other production assembly uses iText or Markdig directly. The renderer and options types retain their original C# namespaces through the Infrastructure project's explicit root namespace; their assembly identity changes. The executable remains named OverlayPDF. Infrastructure also exposes a file-based `OverlayPdfClient` facade over the existing typed use-case handlers. Its direct factory accepts rendering options and an optional caller-owned logger factory, snapshots mutable nested settings and does not start a host. `AddOverlayPdf` registers a single read-only configuration snapshot, transient clients/handlers/adapters and existing host logging (or null logging). The CLI shares this registration, keeping exit-code translation and configuration resolution in the executable. No iText or Markdig types are exposed through the facade. The supported preview API targets .NET 11; do not claim binary compatibility before v1.0.0.
 
 ## Vertical slices
 
@@ -41,6 +41,8 @@ The Markdown handler chooses standalone rendering or a complete stationery pair.
 - StationeryTemplates: a complete first-page and continuation-page pair; a partial pair cannot be constructed.
 - PageMargins: six immutable nonnegative, finite margins with content-area validation.
 - PageGeometry: finite crop origin, positive dimensions, orthogonal rotation, visible width and one-point geometry matching.
+
+The three existing library assemblies are separately packed as OverlayPDF.Domain, OverlayPDF.Application and OverlayPDF.Library (the latter contains OverlayPDF.Infrastructure.dll). They retain normal NuGet project dependencies and a common version instead of bundling dependency binaries into one package. The CLI is not a library package. A package-only consumer validates the distribution boundary; AGPL metadata, license and corresponding source accompany local packaging.
 
 Configuration binding continues to use the existing PdfOverlayOptions DTO and existing JSON keys. Before rendering, options validate into immutable PageMargins. The iText page geometry adapter maps PDF page metadata to the domain geometry value. File existence, actual PDF validation, resource retrieval, atomic publication and source/output collision checks remain at the appropriate I/O boundary. Paths represent lexical locations, not verified filesystem identities.
 

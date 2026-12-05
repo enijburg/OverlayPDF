@@ -15,8 +15,8 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="" />
-    <None Include="$(MSBuildThisFileDirectory)../docs/library/PACKAGE_README.md" Pack="true" PackagePath="" />
-    <None Include="$(MSBuildThisFileDirectory)../docs/library/LICENSING.md" Pack="true" PackagePath="" />
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../docs/library/PACKAGE_README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../docs/library/LICENSING.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>
