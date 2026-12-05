@@ -63,7 +63,7 @@ Paths are explicit, normalized file locations. The client does not read CLI argu
 
 ## Dependency injection
 
-Use the .NET 11 dependency injection APIs in the consuming application, optionally through a generic host. Do not add explicit package references for Microsoft.Extensions assemblies already supplied by the target framework; NuGet reports these as redundant under .NET 11 package pruning.
+Use the .NET 11 dependency injection APIs in the consuming application, optionally through a generic host. The abstraction and options assemblies are supplied by the target framework; do not add redundant explicit package references for these assemblies. The full logging and DI implementations are separate NuGet packages, not part of the .NET 11 base shared framework. OverlayPDF.Library aligns iText's legacy logging dependency to Microsoft.Extensions.Logging 11.0.0, which transitively resolves Microsoft.Extensions.DependencyInjection 11.0.0 or later. No consumer-specific compatibility override is needed; package validation checks the resolved implementation versions and compiles the consumer without extra Microsoft.Extensions references.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;

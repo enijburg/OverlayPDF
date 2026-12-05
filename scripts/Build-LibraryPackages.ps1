@@ -79,7 +79,7 @@ try {
                 }
             }
             if ($package.Id -eq 'OverlayPDF.Library') {
-                foreach ($id in @('itext', 'itext.bouncy-castle-adapter', 'itext.pdfhtml', 'Markdig', 'Microsoft.Extensions.DependencyModel')) {
+                foreach ($id in @('itext', 'itext.bouncy-castle-adapter', 'itext.pdfhtml', 'Markdig', 'Microsoft.Extensions.DependencyModel', 'Microsoft.Extensions.Logging')) {
                     if ($id -notin @($dependencies | ForEach-Object id)) { throw "Missing rendering dependency: $id" }
                 }
             }
@@ -132,6 +132,16 @@ try {
             throw 'Unexpected legacy JSON dependency or CLI assembly in the package consumer graph.'
         }
         ConvertTo-Json -InputObject $inventory | Set-Content -LiteralPath (Join-Path $OutputDirectory 'dependency-inventory.json') -Encoding utf8
+        foreach ($id in @('Microsoft.Extensions.Logging', 'Microsoft.Extensions.DependencyInjection')) {
+            $resolved = @($inventory | Where-Object { $_ -like "$id/*" })
+            if ($resolved.Count -ne 1) {
+                throw "Package consumer must resolve exactly one $id implementation; resolved: $($resolved -join ', ')"
+            }
+            $resolvedVersion = (($resolved[0] -split '/', 2)[1] -split '-', 2)[0]
+            if ([version]$resolvedVersion -lt [version]'11.0.0') {
+                throw "Package consumer must resolve a .NET 11-compatible $id implementation; resolved: $($resolved[0])"
+            }
+        }
         & dotnet run --project $consumer -c $Configuration --no-restore -- (Join-Path $OutputDirectory 'consumer-output')
         if ($LASTEXITCODE -ne 0) { throw 'Package consumer smoke test failed.' }
     }

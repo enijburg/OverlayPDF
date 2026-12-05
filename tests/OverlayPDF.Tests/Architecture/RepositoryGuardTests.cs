@@ -229,6 +229,27 @@ public sealed class RepositoryGuardTests
         Assert.IsEmpty(forbidden, $"Use System.Text.Json instead: {string.Join(", ", forbidden)}");
     }
 
+    [TestMethod]
+    [DataRow("OverlayPDF.Infrastructure")]
+    [DataRow("OverlayPDF")]
+    public void ProductionDependencyGraph_UsesNet11LoggingAndDependencyInjectionImplementations(string project)
+    {
+        var assetsPath = Path.Combine(FindRoot(), "src", project, "obj", "project.assets.json");
+        using var assets = JsonDocument.Parse(File.ReadAllText(assetsPath));
+        string[] libraries = [.. assets.RootElement.GetProperty("libraries").EnumerateObject().Select(library => library.Name)];
+        string[] implementationPackages = ["Microsoft.Extensions.Logging", "Microsoft.Extensions.DependencyInjection"];
+
+        foreach (var package in implementationPackages)
+        {
+            var prefix = package + "/";
+            string[] matches = [.. libraries.Where(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
+            Assert.HasCount(1, matches, $"{project} must resolve one implementation of {package}.");
+            var version = Version.Parse(matches[0][prefix.Length..].Split('-')[0]);
+            Version minimum = new(11, 0, 0);
+            Assert.IsGreaterThanOrEqualTo(minimum, version, $"{project}: {matches[0]} is not aligned with .NET 11.");
+        }
+    }
+
     private static CompilationUnitSyntax Parse(string path) =>
         CSharpSyntaxTree.ParseText(File.ReadAllText(path), CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest), path)
             .GetCompilationUnitRoot();
