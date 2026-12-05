@@ -7,6 +7,9 @@
   <Import Project="../LibraryPackaging.props" Condition="'$(PackOverlayPdfTool)' == 'true'" />
   <PropertyGroup Condition="'$(PackOverlayPdfTool)' == 'true'">
     <PackAsTool>true</PackAsTool>
+    <CreateRidSpecificToolPackages>false</CreateRidSpecificToolPackages>
+    <UseAppHost>false</UseAppHost>
+    <SelfContained>false</SelfContained>
     <ToolCommandName>overlaypdf</ToolCommandName>
     <PackageId>OverlayPDF.Tool</PackageId>
     <Description>Cross-platform command-line PDF stationery, Markdown rendering and document composition tool.</Description>
