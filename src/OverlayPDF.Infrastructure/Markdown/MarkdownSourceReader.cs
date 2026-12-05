@@ -48,15 +48,15 @@ internal static class MarkdownSourceReader
     private static (Encoding Encoding, int Offset) DetectEncoding(ReadOnlySpan<byte> data)
     {
         // Check UTF-32 before UTF-16, since the little-endian BOMs overlap.
-        if (data.StartsWith([0xff, 0xfe, 0x00, 0x00]))
+        if (data.StartsWith<byte>([0xff, 0xfe, 0x00, 0x00]))
             return (Utf32LittleEndian, 4);
-        if (data.StartsWith([0x00, 0x00, 0xfe, 0xff]))
+        if (data.StartsWith<byte>([0x00, 0x00, 0xfe, 0xff]))
             return (Utf32BigEndian, 4);
-        if (data.StartsWith([0xef, 0xbb, 0xbf]))
+        if (data.StartsWith<byte>([0xef, 0xbb, 0xbf]))
             return (Utf8, 3);
-        if (data.StartsWith([0xff, 0xfe]))
+        if (data.StartsWith<byte>([0xff, 0xfe]))
             return (Utf16LittleEndian, 2);
-        if (data.StartsWith([0xfe, 0xff]))
+        if (data.StartsWith<byte>([0xfe, 0xff]))
             return (Utf16BigEndian, 2);
 
         return (Utf8, 0);
