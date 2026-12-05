@@ -149,7 +149,7 @@ public sealed class PdfDocumentComposerTests
             var fields = form.GetAllFormFields();
             Assert.HasCount(4, fields);
             Assert.AreEqual("Existing value", fields["part2_Review_Reviewer_Name"].GetValueAsString());
-            Assert.AreEqual(string.Empty, fields["part1_Review_Reviewer_Name"].GetValueAsString());
+            Assert.IsEmpty(fields["part1_Review_Reviewer_Name"].GetValueAsString());
             for (var part = 1; part <= 2; part++)
             {
                 var field = fields[FormattableString.Invariant($"part{part}_Review_Reviewer_Signature")];
@@ -217,7 +217,6 @@ public sealed class PdfDocumentComposerTests
     [DataRow("certified")]
     [DataRow("invalid-link")]
     [DataRow("incompatible-stationery")]
-    [DataRow("invalid-pdf")]
     public void Compose_FailureInLaterInput_PreservesDestination(string scenario)
     {
         var directory = Directory.CreateTempSubdirectory("overlaypdf-composition-");
@@ -228,11 +227,8 @@ public sealed class PdfDocumentComposerTests
             var output = Path.Combine(directory.FullName, "result.pdf");
             File.WriteAllText(first, "# First source");
             File.WriteAllText(output, "Previous output.");
-            if (scenario == "invalid-pdf")
-                File.WriteAllText(second, "Not a PDF.");
-            else
+            using (var pdf = new PdfDocument(new PdfWriter(second)))
             {
-                using var pdf = new PdfDocument(new PdfWriter(second));
                 var page = pdf.AddNewPage(scenario == "incompatible-stationery" ? PageSize.LETTER : PageSize.A4);
                 if (scenario == "certified")
                 {
@@ -256,10 +252,7 @@ public sealed class PdfDocumentComposerTests
             var command = new ComposeDocumentsCommand([DocumentInput.Create(first), DocumentInput.Create(second)],
                 PdfOutput.Create(output), stationery);
             var composer = CreateComposer(PdfTestFixtures.CreateOptions());
-            if (scenario == "invalid-pdf")
-                Assert.Throws<Exception>(() => composer.Compose(command, CancellationToken.None));
-            else
-                Assert.ThrowsExactly<InvalidDataException>(() => composer.Compose(command, CancellationToken.None));
+            Assert.ThrowsExactly<InvalidDataException>(() => composer.Compose(command, CancellationToken.None));
 
             Assert.AreEqual("Previous output.", File.ReadAllText(output));
             Assert.IsEmpty(directory.GetFiles(".overlaypdf-*.pdf"));

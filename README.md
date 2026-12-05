@@ -17,6 +17,7 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Usage](#usage)
+  - [Document composition](#document-composition)
   - [Cooperative cancellation](#cooperative-cancellation)
 - [Configuration](#configuration)
 - [Markdown Support](#markdown-support)
@@ -60,6 +61,7 @@ It also generates standalone or branded PDFs from Markdown, with **timeline diag
 | **Markdown → PDF** | Render `.md` files as styled standalone or branded PDFs |
 | **Document Structure** | Generate heading bookmarks and internal destinations; retain existing PDF annotations and forms when stamping |
 | **Timeline Diagrams** | Gantt-style timelines with sections, tasks, milestones, and durations |
+| **Document composition** | Combine ordered Markdown and PDF inputs with global stationery, page numbers, bookmarks and optional linked TOC |
 | **Signature Blocks** | Independently fillable AcroForm text fields and explicitly requested unsigned native signature fields generated from Markdown tables, with deterministic unique names |
 | **Mermaid Flowcharts** | Native SVG rendering of flowcharts — no external tools required |
 | **Page Numbering** | Configurable alignment (Left / Center / Right) on continuation pages |
@@ -114,7 +116,7 @@ dotnet OverlayPDF.dll --template template_1 "path/to/document.md"
 
 These commands work on both Windows and Linux from the publish directory. You can also invoke `OverlayPDF.exe` on Windows or `./OverlayPDF` on Linux directly.
 
-By default the output file is created beside the input with suffix `_<template-name>.pdf` (lowercase template name) or `_no-template.pdf`. The CLI accepts exactly one `.md` or `.pdf` input for rendering. `--no-template` is only valid for Markdown.
+By default the output file is created beside the input with suffix `_<template-name>.pdf` (lowercase template name) or `_no-template.pdf`. Single-document rendering accepts exactly one `.md` or `.pdf` input; `--no-template` is only valid for Markdown unless `--compose` is explicitly selected.
 
 ```bash
 # Explicit output and configuration
@@ -150,6 +152,47 @@ Value options accept separate arguments or `--option=value` (including short for
 | 5 | Rendering or processing failure |
 | 6 | Output publication failure |
 | 130 | Cancellation before publication |
+
+### Document composition
+
+Combine two or more Markdown/PDF inputs in the supplied order, with or without stationery:
+
+```bash
+dotnet OverlayPDF.dll --compose --template corporate -o combined.pdf cover.md appendix.pdf agreement.md
+dotnet OverlayPDF.dll --compose --no-template --no-overwrite -o combined.pdf first.pdf second.md
+```
+
+`--compose` requires an explicit `--output` (or `-o`). Without `--compose`, existing single-document commands are unchanged. Repeating an input intentionally includes a separate copy. Each Markdown source resolves resources from its own original directory and starts on a new page. Markdown heading numbering and cross-references remain source-local. Output paths must differ from every source, the configuration file, stationery and any stylesheet used during generation.
+
+One stationery pair is applied across the complete output: first-page stationery on the first physical page only, continuation stationery thereafter. Generated pages use the selected template dimensions or configured standalone paper format; PDF inputs retain their original geometry. The existing `ExistingPdfTemplateFit` policy still controls compatibility with PDF pages. Generated pages require matching unrotated templates. Continuation content margins apply to Markdown sources that begin after the first physical page. Optional page footers use the complete document's page count and logical numbering offset. Existing printed page numbers are not removed.
+
+Enable a document-wide table of contents through the selected template's existing `MarkdownLayout.Structure` settings:
+
+```json
+{
+  "MarkdownLayout": {
+    "Structure": {
+      "GenerateTableOfContents": true,
+      "TocPlacement": "Beginning",
+      "TocTitle": "Contents",
+      "TocPageNumbers": true,
+      "TocMinimumHeadingLevel": 1,
+      "TocMaximumHeadingLevel": 3
+    }
+  },
+  "AddPageNumbers": true,
+  "NumberFirstPage": true,
+  "PageNumberFormat": "Page {page} of {total}"
+}
+```
+
+Composition generates a single front-matter TOC on its own pages, rather than individual Markdown TOCs. Each input filename is a top-level entry; local bookmarks are included according to their source-outline depth. PDF inputs without bookmarks still have a part entry. The entries link to remapped source destinations and optional numbers account for the actual number of TOC pages. The renderer permits at most three numbered passes after the provisional render; unstable pagination or missing links fails publication. Only `Beginning` placement is supported in composition. Per-source `toc` fences are not interpreted, and `TocPageBreakAfter` is implicit.
+
+Ordinary local links and bookmark destinations are remapped to the copied pages, and named destinations and root form-field names receive deterministic `part1_`, `part2_`, … prefixes. The output outline groups source bookmarks under the corresponding filename. AcroForm fields (including unsigned native signature fields) remain independent. Existing URIs are retained; local named links become explicit destinations. Cross-document references between independently authored Markdown inputs are not resolved automatically.
+
+Composition is page-oriented, not lossless catalog merging. It does not preserve every document-level feature (for example embedded attachments, document JavaScript, document-level metadata, logical tag trees, or PDF/A/PDF/UA conformance). Encrypted, signed and certified inputs, XFA/calculation-order forms, field actions/locks, unsupported outline actions and broken/chained local links are rejected rather than silently misdirecting navigation or changing signing semantics. Validate any specialized PDF workflow separately.
+
+All source files remain unchanged. The final destination is published atomically only after successful assembly and validation, with the same overwrite and cooperative cancellation contract as single-document rendering.
 
 ### Cooperative cancellation
 
@@ -566,14 +609,14 @@ See [engineering standards](docs/engineering/CODE_STANDARDS.md) and [repository 
 
 ### Validation baseline
 
-Latest validated implementation: [PR #21](https://github.com/enijburg/OverlayPDF/pull/21), commit [4c6fb40](https://github.com/enijburg/OverlayPDF/commit/4c6fb40e2cf5ee73503bc6fb8768dfac6aaadd0d), merged into main on 2026-12-05 as `112f231`. These are recorded validation results for the implementation, not live CI badges.
+Latest validated implementation: [PR #22](https://github.com/enijburg/OverlayPDF/pull/22), commit [fb551be](https://github.com/enijburg/OverlayPDF/commit/fb551be5adcca914cf7a57c6943ee5b07c30478b), merged into main on 2026-12-05 as `a7ab787`. These are recorded validation results for the implementation, not live CI badges.
 
 | Check | Windows | Ubuntu 24.04 WSL | Required |
 |---|---:|---:|---:|
-| Tests passed | 446/446 | 446/446 | All |
+| Tests passed | 494/494 | 494/494 | All |
 | Failed tests | 0 | 0 | 0 |
-| Line coverage | 96.77% | 96.77% | 95% |
-| Branch coverage | 93.29% | 93.22% | 90% |
+| Line coverage | 96.83% | 96.83% | 95% |
+| Branch coverage | 93.65% | 93.58% | 90% |
 | Validation gates | 11/11 | 12/12 | All selected |
 | Publish | Passed | Passed | When selected |
 | Visual regression | Not requested | 8/8 scenarios matched | All when selected |
@@ -658,7 +701,8 @@ Completed milestones and planned engineering work:
 | Document layout configuration and validation progress | Complete ([PR #19](https://github.com/enijburg/OverlayPDF/pull/19)); 387 tests passed on Windows and WSL, with successful visual regression |
 | CLI usability | Complete ([PR #20](https://github.com/enijburg/OverlayPDF/pull/20)); 411 tests passed on Windows and WSL, with successful visual regression |
 | Document structure | Complete ([PR #21](https://github.com/enijburg/OverlayPDF/pull/21)); 446 tests passed on Windows and WSL, with successful visual regression |
-| Native digital signature fields | Implemented on feature branch; validation pending |
+| Native digital signature fields | Complete ([PR #22](https://github.com/enijburg/OverlayPDF/pull/22)); 494 tests passed on Windows and WSL, including signing round trip and visual regression |
+| Ordered document composition | Implemented on feature branch; validation pending |
 | Further PDF initialization and conversion optimization | Deferred until a concrete usage bottleneck is identified |
 | Additional performance instrumentation and Native AOT | Deferred |
 

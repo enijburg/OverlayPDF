@@ -93,10 +93,13 @@ internal static class CompositionNavigation
         destination.Add(page.GetPdfObject());
         for (var index = 1; index < source.Size(); index++)
         {
-            var value = source.Get(index);
-            if (value is not (PdfName or PdfNumber or PdfNull))
-                throw new InvalidDataException("Unsupported local PDF destination parameter.");
-            destination.Add(value.Clone());
+            destination.Add(source.Get(index) switch
+            {
+                PdfName name => new PdfName(name.GetValue()),
+                PdfNumber number => new PdfNumber(number.GetValue()),
+                PdfNull => PdfNull.PDF_NULL,
+                _ => throw new InvalidDataException("Unsupported local PDF destination parameter.")
+            });
         }
 
         return destination;
