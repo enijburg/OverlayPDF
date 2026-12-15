@@ -1,5 +1,7 @@
 # Record package metadata and copy available license/notice files for the actual
 # published runtime dependency graph. This is inventory collection, not legal clearance.
+. (Join-Path $PSScriptRoot 'ReleaseLicenseEvidence.ps1')
+
 function Write-OverlayPdfDependencyNotices {
     param([string] $DepsFile, [string] $AssetsFile, [string] $Destination)
 
@@ -43,6 +45,8 @@ function Write-OverlayPdfDependencyNotices {
         Copy-Item -LiteralPath $manifestFile.FullName -Destination $noticeDirectory
 
         $notices = [System.Collections.Generic.List[string]]::new()
+        $declaredLicenseFound = $false
+        $hasLicenseText = $false
         foreach ($file in Get-ChildItem -LiteralPath $packageDirectory -File -Recurse) {
             $relative = [IO.Path]::GetRelativePath($packageDirectory, $file.FullName).Replace('\', '/')
             $isDeclaredLicense = $licenseType -eq 'file' -and
@@ -56,6 +60,35 @@ function Write-OverlayPdfDependencyNotices {
             New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($target)) -Force | Out-Null
             Copy-Item -LiteralPath $file.FullName -Destination $target
             $notices.Add($relative)
+            if ($isDeclaredLicense -and $file.Length -gt 0) { $declaredLicenseFound = $true }
+            if ($file.Length -gt 0 -and ($isDeclaredLicense -or
+                $file.Name -match '^(LICENSE|LICENCE|COPYING)([._-].*)?$')) {
+                $hasLicenseText = $true
+            }
+        }
+
+        if ($licenseType -eq 'file' -and -not $declaredLicenseFound) {
+            throw "Missing or empty declared license file: $key ($licenseValue)"
+        }
+        $repositoryUrl = if ($null -ne $repository) { $repository.GetAttribute('url') } else { $null }
+        $supplement = Get-OverlayPdfSupplementalLicense -Package $key -LicenseType $licenseType -License $licenseValue -Repository $repositoryUrl
+        if ($null -ne $supplement) {
+            $source = Join-Path (Join-Path $PSScriptRoot '../docs/release/licenses') $supplement.file
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) {
+                throw "Missing reviewed upstream license text: $key"
+            }
+            $supplementDirectory = Join-Path $noticeDirectory 'upstream-license'
+            New-Item -ItemType Directory -Path $supplementDirectory | Out-Null
+            Copy-Item -LiteralPath $source -Destination $supplementDirectory
+            $supplement.file = "upstream-license/$($supplement.file)"
+            $hasLicenseText = $true
+        }
+        if (-not $hasLicenseText) {
+            throw "No license text collected for published dependency: $key. Review the exact version and supply its upstream license."
+        }
+        if ([string]::IsNullOrWhiteSpace($licenseValue) -and $null -eq $supplement -and
+            ($null -eq $licenseUrl -or [string]::IsNullOrWhiteSpace($licenseUrl.InnerText))) {
+            throw "No package license metadata or reviewed supplemental provenance: $key"
         }
 
         $inventory.Add([ordered]@{
@@ -63,7 +96,9 @@ function Write-OverlayPdfDependencyNotices {
             licenseType = $licenseType
             license = $licenseValue
             licenseUrl = if ($null -ne $licenseUrl) { $licenseUrl.InnerText } else { $null }
-            repository = if ($null -ne $repository) { $repository.GetAttribute('url') } else { $null }
+            repository = $repositoryUrl
+            repositoryCommit = if ($null -ne $repository) { $repository.GetAttribute('commit') } else { $null }
+            supplementalLicense = $supplement
             projectUrl = if ($null -ne $projectUrl) { $projectUrl.InnerText } else { $null }
             availableNoticeFiles = @($notices | Sort-Object)
             reviewStatus = 'pending'

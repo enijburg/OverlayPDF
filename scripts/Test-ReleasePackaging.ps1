@@ -60,6 +60,63 @@ try {
     if (Test-Path -LiteralPath (Join-Path $notices 'unrelated.txt')) { throw 'Unrelated package content was copied.' }
     if (@($inventory[0].availableNoticeFiles).Count -ne 2) { throw 'Unexpected notice-file inventory.' }
 
+    $copied = Join-Path $work 'notice-copy'
+    Copy-Item -LiteralPath $destination -Destination $copied -Recurse
+    Assert-OverlayPdfNoticeTree -Expected $destination -Actual $copied
+    'Tampered' | Set-Content -LiteralPath (Join-Path $copied 'Example.Dependency.1.2.3/NOTICE.txt')
+    $rejected = $false
+    try { Assert-OverlayPdfNoticeTree -Expected $destination -Actual $copied }
+    catch {
+        if ($_.Exception.Message -notmatch 'Notice tree file mismatch') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Tampered notice was accepted.' }
+
+    Remove-Item -LiteralPath (Join-Path $package 'docs/terms.txt')
+    $rejected = $false
+    try { Write-OverlayPdfDependencyNotices -DepsFile $depsFile -AssetsFile $assetsFile -Destination (Join-Path $work 'missing-license') }
+    catch {
+        if ($_.Exception.Message -notmatch 'Missing or empty declared license file') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Missing declared license was accepted.' }
+
+    $markdig = Get-OverlayPdfSupplementalLicense -Package 'Markdig/1.6.0' -LicenseType 'expression' -License 'BSD-2-Clause'
+    if ($markdig.expression -cne 'BSD-2-Clause' -or $markdig.source -notmatch '/1\.6\.0/') { throw 'Incorrect Markdig license evidence.' }
+    if ($null -ne (Get-OverlayPdfSupplementalLicense -Package 'Markdig/1.6.1' -LicenseType 'expression' -License 'BSD-2-Clause')) {
+        throw 'Unreviewed Markdig version accepted.'
+    }
+    $legacy = Get-OverlayPdfSupplementalLicense -Package 'Microsoft.DotNet.PlatformAbstractions/1.1.0'
+    if ($legacy.expression -cne 'MIT' -or $legacy.source -notmatch '/v1\.1\.0/') { throw 'Missing legacy package provenance.' }
+    $runtime = Get-OverlayPdfSupplementalLicense -Package 'Microsoft.Extensions.Hosting/11.0.0' -LicenseType 'expression' -License 'MIT' -Repository 'https://github.com/dotnet/runtime'
+    if ($runtime.expression -cne 'MIT' -or $runtime.source -notmatch '/v11\.0\.0/') { throw 'Missing runtime license evidence.' }
+    if ($null -ne (Get-OverlayPdfSupplementalLicense -Package 'Microsoft.Extensions.Hosting/11.0.0' -LicenseType 'expression' -License 'MIT' -Repository 'https://example.invalid/repo')) {
+        throw 'Uncorroborated runtime package provenance accepted.'
+    }
+
+    $pack = Join-Path $work 'packs/Microsoft.NETCore.App.Host.linux-x64/11.0.0'
+    $nativeDirectory = Join-Path $pack 'runtimes/linux-x64/native'
+    New-Item -ItemType Directory -Path $nativeDirectory -Force | Out-Null
+    $hostPath = Join-Path $nativeDirectory 'apphost'
+    'synthetic apphost' | Set-Content -LiteralPath $hostPath
+    'synthetic license' | Set-Content -LiteralPath (Join-Path $pack 'LICENSE.TXT')
+    'synthetic third party notice' | Set-Content -LiteralPath (Join-Path $pack 'THIRD-PARTY-NOTICES.TXT')
+    $hostNotices = Join-Path $work 'host-notices'
+    Write-OverlayPdfAppHostNotices -AppHostSourcePath $hostPath -Rid 'linux-x64' -Destination $hostNotices
+    $hostInventory = Get-Content -LiteralPath (Join-Path $hostNotices 'apphost-inventory.json') -Raw | ConvertFrom-Json
+    if ($hostInventory.package -cne 'Microsoft.NETCore.App.Host.linux-x64' -or $hostInventory.version -cne '11.0.0' -or
+        $hostInventory.reviewStatus -cne 'pending' -or @($hostInventory.noticeFiles).Count -ne 2) {
+        throw 'Incorrect native apphost notice inventory.'
+    }
+    Remove-Item -LiteralPath (Join-Path $pack 'THIRD-PARTY-NOTICES.TXT')
+    $rejected = $false
+    try { Write-OverlayPdfAppHostNotices -AppHostSourcePath $hostPath -Rid 'linux-x64' -Destination (Join-Path $work 'host-missing') }
+    catch {
+        if ($_.Exception.Message -notmatch 'Missing or ambiguous apphost pack notice') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Missing native apphost notice accepted.' }
+
     Remove-Item -LiteralPath $package -Recurse -Force
     $rejected = $false
     try {
