@@ -50,9 +50,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $library 'dependency-inventory.json') -Destination (Join-Path $release 'library-dependencies.json')
 
     # Portable framework-dependent .NET tool, installed only into a temporary tool path.
-    & dotnet pack $project -c $Configuration -o $release '-p:PackOverlayPdfTool=true' @versionArgs
-    if ($LASTEXITCODE -ne 0) { throw '.NET tool packing failed.' }
-    $toolPackage = Join-Path $release "OverlayPDF.Tool.$Version.nupkg"
+    # Probe the exact tool runtime graph outside the release directory, then pack
+    # again with its collected notices embedded in the final package.
+    $toolProbe = Join-Path $work 'tool-probe'
+    & dotnet pack $project -c $Configuration -o $toolProbe '-p:PackOverlayPdfTool=true' '-p:OverlayPdfToolNoticeProbe=true' @versionArgs
+    if ($LASTEXITCODE -ne 0) { throw '.NET tool probe packing failed.' }
+    $toolPackage = Join-Path $toolProbe "OverlayPDF.Tool.$Version.nupkg"
     if (-not (Test-Path -LiteralPath $toolPackage -PathType Leaf)) { throw 'Missing tool package.' }
     $toolContents = Join-Path $work 'tool-contents'
     [IO.Compression.ZipFile]::ExtractToDirectory($toolPackage, $toolContents)
@@ -76,7 +79,35 @@ try {
     }
     $toolNotices = Join-Path $work 'tool-notices'
     Write-OverlayPdfDependencyNotices -DepsFile (Join-Path $toolRuntime 'OverlayPDF.deps.json') -AssetsFile $assetsFile -Destination $toolNotices
-    [IO.Compression.ZipFile]::CreateFromDirectory($toolNotices, (Join-Path $release "OverlayPDF.Tool.$Version.third-party.zip"))
+    & dotnet pack $project -c $Configuration -o $release '-p:PackOverlayPdfTool=true' "-p:OverlayPdfToolNoticesDirectory=$toolNotices" @versionArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Final .NET tool packing failed.' }
+    $finalToolPackage = Join-Path $release "OverlayPDF.Tool.$Version.nupkg"
+    $finalToolContents = Join-Path $work 'final-tool-contents'
+    [IO.Compression.ZipFile]::ExtractToDirectory($finalToolPackage, $finalToolContents)
+    $finalManifests = @(Get-ChildItem -LiteralPath $finalToolContents -Filter '*.nuspec' -File)
+    if ($finalManifests.Count -ne 1 -or
+        (Get-FileHash -LiteralPath $finalManifests[0].FullName -Algorithm SHA256).Hash -cne
+        (Get-FileHash -LiteralPath $toolManifests[0].FullName -Algorithm SHA256).Hash) {
+        throw 'Final tool package manifest differs from the reviewed probe.'
+    }
+    $finalToolRuntime = Join-Path $finalToolContents 'tools/net11.0/any'
+    foreach ($name in @('LICENSE', 'LICENSING.md', 'TOOL_README.md', 'INSTALL.md')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $finalToolContents $name) -PathType Leaf)) { throw "Missing final tool package document: $name" }
+        if ((Get-FileHash -LiteralPath (Join-Path $toolContents $name) -Algorithm SHA256).Hash -cne
+            (Get-FileHash -LiteralPath (Join-Path $finalToolContents $name) -Algorithm SHA256).Hash) {
+            throw "Final tool package document differs from the probe: $name"
+        }
+    }
+    if ((Get-FileHash -LiteralPath (Join-Path $toolRuntime 'OverlayPDF.deps.json') -Algorithm SHA256).Hash -cne
+        (Get-FileHash -LiteralPath (Join-Path $finalToolRuntime 'OverlayPDF.deps.json') -Algorithm SHA256).Hash) {
+        throw 'Final tool runtime dependency graph differs from the notice probe.'
+    }
+    foreach ($name in @('OverlayPDF.dll', 'OverlayPDF.runtimeconfig.json', 'OverlayPDF.Infrastructure.dll',
+        'OverlayPDF.Application.dll', 'OverlayPDF.Domain.dll', 'DotnetToolSettings.xml', 'appsettings.json', 'overlaypdf.schema.json')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $finalToolRuntime $name) -PathType Leaf)) { throw "Missing final portable tool asset: $name" }
+    }
+    Assert-OverlayPdfNoticeTree -Expected $toolNotices -Actual (Join-Path $finalToolContents 'third-party')
+    [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $finalToolContents 'third-party'), (Join-Path $release "OverlayPDF.Tool.$Version.third-party.zip"))
 
     $feed = [Security.SecurityElement]::Escape($release)
     $nugetConfig = Join-Path $work 'NuGet.Config'
@@ -113,7 +144,8 @@ try {
 
     # Publish and test only the current native host; never claim an unexecuted RID passed.
     $publish = Join-Path $work 'publish'
-    & dotnet publish $project -c $Configuration -r $rid --self-contained false -o $publish @versionArgs
+    $appHostEvidence = Join-Path $work 'apphost-source.txt'
+    & dotnet publish $project -c $Configuration -r $rid --self-contained false -o $publish "-p:OverlayPdfAppHostEvidenceFile=$appHostEvidence" @versionArgs
     if ($LASTEXITCODE -ne 0) { throw "Native publish failed: $rid" }
     foreach ($file in @('LICENSE', 'docs/library/LICENSING.md', 'docs/release/INSTALL.md')) {
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $publish
@@ -129,6 +161,8 @@ try {
         else { Copy-Item -LiteralPath $source -Destination $examples }
     }
     Write-OverlayPdfDependencyNotices -DepsFile (Join-Path $publish 'OverlayPDF.deps.json') -AssetsFile $assetsFile -Destination (Join-Path $publish 'third-party')
+    $appHostSource = (Get-Content -LiteralPath $appHostEvidence -Raw).Trim()
+    Write-OverlayPdfAppHostNotices -AppHostSourcePath $appHostSource -Rid $rid -Destination (Join-Path $publish 'third-party/native-apphost')
     $nativeName = "OverlayPDF.$Version.$rid"
     $extracted = Join-Path $work 'extracted'
     if ($IsWindows) {
@@ -150,6 +184,7 @@ try {
         'third-party/dependency-inventory.json', 'examples/templates/standalone.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $extracted $name) -PathType Leaf)) { throw "Missing archive asset: $name" }
     }
+    Assert-OverlayPdfNoticeTree -Expected (Join-Path $publish 'third-party') -Actual (Join-Path $extracted 'third-party')
     Invoke-OverlayPdfReleaseSmoke -Executable $native -Version $Version -WorkingDirectory (Join-Path $work 'native-smoke')
 
     # Hash only release deliverables, not validation workspaces or smoke-test PDFs.
@@ -171,7 +206,14 @@ try {
         sdk = $sdk
         configuration = $Configuration
         frameworkDependent = $true
-        validation = [ordered]@{ libraryPackages = 'passed'; installedTool = 'passed'; extractedNativeArchive = 'passed' }
+        validation = [ordered]@{
+            libraryPackages = 'passed'
+            installedTool = 'passed'
+            extractedNativeArchive = 'passed'
+            dependencyLicenseFiles = 'passed'
+            embeddedToolNotices = 'passed'
+            nativeAppHostNotices = 'passed'
+        }
         licensingReview = 'pending'
         signing = 'unsigned'
         artifacts = $artifacts

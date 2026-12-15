@@ -33,9 +33,9 @@ Each native candidate contains:
 
 | Artifact | Description |
 | --- | --- |
-| OverlayPDF.<version>.win-x64.zip or OverlayPDF.<version>.linux-x64.tar.gz | Host-tested framework-dependent executable and dependencies, configuration, schema, examples, documentation and available package notices |
+| OverlayPDF.<version>.win-x64.zip or OverlayPDF.<version>.linux-x64.tar.gz | Host-tested framework-dependent executable and dependencies, configuration, schema, examples, documentation and package licenses/notices and SDK-resolved native apphost notices |
 | OverlayPDF.Tool.<version>.nupkg | Portable framework-dependent .NET tool, command overlaypdf |
-| OverlayPDF.Tool.<version>.third-party.zip | Resolved tool runtime dependency metadata and available upstream notices |
+| OverlayPDF.Tool.<version>.third-party.zip | Mirror of the tool package's embedded third-party/ directory; actual runtime dependency metadata, license texts and available upstream notices |
 | OverlayPDF.Library / Application / Domain .nupkg and .snupkg | Version-aligned library and symbol packages |
 | OverlayPDF.<version>.source.zip | Exact corresponding committed OverlayPDF source |
 | library-dependencies.json | Isolated package-consumer dependency inventory |
@@ -51,7 +51,7 @@ Verify all manifest hashes and source revisions, then inspect representative ren
 
 Follow the [release review checklist](REVIEW.md) and collect the actual Windows and Linux review evidence before approving the distribution. Do not mix the preview validation artifacts with the proposed final-version candidates.
 
-The collector lists the actual published runtime packages from deps.json, copies their nuspec metadata and available license/notice files, and records the upstream license expression or file reference and repository information. Missing metadata or notices require review. The inventory intentionally retains pending review status. It is not a complete license or source audit.
+The collector lists the actual published runtime packages from deps.json, copies their nuspec metadata and available license/notice files, and records the upstream license expression or file reference and repository information. The collector supplements reviewed exact versions with committed upstream license texts where necessary and retains the original package metadata separately. Missing declared or collected license texts and unresolved license metadata fail candidate packaging. The portable tool is packed from a temporary probe and repacked with its dependency notices embedded; the final dependency graph, manifest and embedded notice bytes must match. Native archives include the license and third-party notice text from the SDK-resolved apphost pack and record its package version and source hash. The archive is checked against the collected notice tree. These checks are mechanical completeness checks, not a complete license or source audit; the inventory and release manifest retain pending review status.
 
 ## 4. Approval and publication
 

@@ -20,6 +20,18 @@
     <None Include="../../docs/release/TOOL_README.md" Pack="true" PackagePath="/" />
     <None Include="../../docs/release/INSTALL.md" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PackOverlayPdfTool)' == 'true' and '$(OverlayPdfToolNoticesDirectory)' != ''">
+    <None Include="$(OverlayPdfToolNoticesDirectory)/**/*" Pack="true" PackagePath="third-party/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="ValidateOverlayPdfToolNoticeInputs" BeforeTargets="GenerateNuspec"
+          Condition="'$(PackOverlayPdfTool)' == 'true' and '$(OverlayPdfToolNoticeProbe)' != 'true'">
+    <Error Condition="'$(OverlayPdfToolNoticesDirectory)' == '' or !Exists('$(OverlayPdfToolNoticesDirectory)/dependency-inventory.json')"
+           Text="Use Build-ReleasePackages.ps1 to collect and include the actual tool dependency notices." />
+  </Target>
+  <Target Name="CaptureOverlayPdfAppHostSource" AfterTargets="Publish" Condition="'$(OverlayPdfAppHostEvidenceFile)' != ''">
+    <Error Condition="'$(AppHostSourcePath)' == ''" Text="Cannot resolve the native apphost source path." />
+    <WriteLinesToFile File="$(OverlayPdfAppHostEvidenceFile)" Lines="$(AppHostSourcePath)" Overwrite="true" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="../OverlayPDF.Domain/OverlayPDF.Domain.csproj" />
     <ProjectReference Include="../OverlayPDF.Application/OverlayPDF.Application.csproj" />

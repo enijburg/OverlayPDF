@@ -22,6 +22,17 @@ The AGPL route is consistent in principle with OverlayPDF's declared license, no
 
 iText's [AGPL guidance](https://itextpdf.com/how-buy/AGPLv3-license) also calls for iText identification, copyright and license information in the resulting PDFs and preservation of the producer line. Review actual standalone, stamped and composed outputs; do not treat successful rendering or structural tests as a license-metadata audit. A commercial iText license does not relicense OverlayPDF. This review is engineering evidence and a checklist, not legal clearance for a particular proprietary integration.
 
+## Packaging correction for the final candidate
+
+The previous final-version review found missing license texts and legacy metadata, a tool notice sidecar not embedded in the NuGet package, and uncollected apphost notices. The corrected workflow:
+
+- Includes the exact [Markdig 1.6.0 license](https://github.com/xoofx/markdig/blob/1.6.0/license.txt) and matching [.NET runtime MIT license](https://github.com/dotnet/runtime/blob/v11.0.0/LICENSE.TXT) (the same license blob was verified at v6.0.2 and v6.0.5). The .NET fallback requires a matching package ID/version, MIT expression and runtime repository.
+- Resolves the historical source license for Microsoft.DotNet.PlatformAbstractions 1.1.0 using the [versioned source project](https://github.com/dotnet/core-setup/blob/v1.1.0/src/Microsoft.DotNet.PlatformAbstractions/project.json) and [MIT license](https://github.com/dotnet/core-setup/blob/v1.1.0/LICENSE). Its project description, version and dependency list match the published [NuGet metadata](https://www.nuget.org/packages/Microsoft.DotNet.PlatformAbstractions/1.1.0). The original nuspec remains intact; this does not prove a reproducible binary-to-source mapping.
+- Embeds the actual collected runtime notices in OverlayPDF.Tool.nupkg and exports an identical notice sidecar. A temporary probe is not a release artifact.
+- Collects the native apphost license and third-party notice from the actual SDK-resolved host pack, not a guessed .NET version. The native archive and exported review evidence contain its exact pack ID/version and source apphost hash.
+
+The committed supplemental texts are under [licenses/](licenses/). Presence checks do not certify legal sufficiency. Review the new inventories on both hosts, including any embedded notices, license terms, upstream source correspondence, and representative generated PDF metadata. Public distribution stays blocked.
+
 ## Final candidate evidence
 
 Run from the clean committed final-version branch:
@@ -37,7 +48,7 @@ Upload or retain the following evidence for the same version and source revision
 - OverlayPDF.1.0.0.win-x64.zip / OverlayPDF.1.0.0.linux-x64.tar.gz: extract third-party/dependency-inventory.json and all of the corresponding nuspec and notice files in third-party/.
 - OverlayPDF.Tool.1.0.0.third-party.zip, which already contains the installed-tool runtime package inventory and collected notices.
 - The surrounding validation summaries, and representative generated PDFs for producer/license metadata inspection. Use synthetic example documents rather than confidential customer material.
-- License and third-party notice evidence for the native apphost pack used on each host (not necessarily present in deps.json). Identify the exact SDK/runtime pack and retain any applicable notices.
+- Native apphost pack evidence from third-party/native-apphost (license, third-party notices, pack identity and source apphost hash). Review the actual text for each platform.
 
 The [evidence export commands](#export-the-review-evidence) below produce a small ZIP containing the candidate manifests and package license inventories/notices without duplicating executable archives.
 
@@ -65,4 +76,4 @@ The exporter selects the most recent matching native Windows and WSL release can
 
 For manually selected matching candidates, pass `-WindowsRelease` and `-LinuxRelease` with the paths to their release directories. Use `-OutputFile` to choose a new ZIP path. The current version and exact committed revision must match both manifests. No existing evidence ZIP is overwritten. The exporter assumes trusted locally generated archives, not arbitrary external downloads; it does not authenticate the manifests.
 
-Retain the complete validation reports, apphost pack notices and representative generated PDF metadata separately. The export is evidence collection, not an approved licensing audit. No external publication is performed.
+Retain the complete validation reports and representative generated PDF metadata separately. Apphost pack notices now accompany the extracted native evidence. The export is evidence collection, not an approved licensing audit. No external publication is performed.

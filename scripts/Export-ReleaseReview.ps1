@@ -39,7 +39,10 @@ try {
             $manifest.nativeRuntimeIdentifier -cne $Rid -or $manifest.schemaVersion -ne 1 -or
             $manifest.validation.libraryPackages -cne 'passed' -or
             $manifest.validation.installedTool -cne 'passed' -or
-            $manifest.validation.extractedNativeArchive -cne 'passed') {
+            $manifest.validation.extractedNativeArchive -cne 'passed' -or
+            $manifest.validation.dependencyLicenseFiles -cne 'passed' -or
+            $manifest.validation.embeddedToolNotices -cne 'passed' -or
+            $manifest.validation.nativeAppHostNotices -cne 'passed') {
             throw "Release candidate does not match the current version, revision or validated target: $directory"
         }
         return $directory
@@ -98,6 +101,11 @@ try {
         }
         if (-not (Test-Path -LiteralPath (Join-Path $destination 'third-party/dependency-inventory.json') -PathType Leaf)) {
             throw 'Missing native dependency inventory.'
+        }
+        foreach ($name in @('apphost-inventory.json', 'LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $destination "third-party/native-apphost/$name") -PathType Leaf)) {
+                throw "Missing exported native apphost evidence: $name"
+            }
         }
         $validationSummary = Join-Path (Split-Path -Parent $directory) 'summary.json'
         if (Test-Path -LiteralPath $validationSummary -PathType Leaf) {
